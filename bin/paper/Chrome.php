@@ -30,6 +30,7 @@ function paper_ko(string $code): string
         'account_halted' => '계좌 중단',
         'arm_event' => '실험 기록',
         'data_revision' => '데이터 변경',
+        'volume_revision_accepted' => '거래량 정정 수용 · 기존 판단 보존',
         'trend_recovery' => '추세 이탈 후 회복',
         'trend_recovery_v1' => '추세 이탈 후 회복',
         'await_recovery' => '저항 회복 대기',

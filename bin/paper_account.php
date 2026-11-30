@@ -9,6 +9,7 @@ use ChartEntryLab\PaperQuality;
 use ChartEntryLab\PaperScanUniverse;
 use ChartEntryLab\CandleClock;
 use ChartEntryLab\ChartPlanEngine;
+use ChartEntryLab\PaperVolumeRevision;
 
 $o=getopt('',['config:','data:','mode:','symbols-file:']);
 if(empty($o['config']) || empty($o['data'])) throw new InvalidArgumentException('--config and --data required');
@@ -73,6 +74,8 @@ $result=$journal->transact(function(&$s,$emit)use($pinned,$evalSymbols,$mode,$ve
     if(!isset($s['sectors'])||!is_array($s['sectors'])) $s['sectors']=[];
     foreach($evalSymbols as $symbol=>$sector) $s['sectors'][$symbol]=$sector;
     foreach($inputFiles as $hash=>$bytes) PaperJournal::archive($directory.'/inputs',$hash,$bytes);
+    $volumePolicy=PaperVolumeRevision::eligible($s);
+    $inputIssues=$volumePolicy?PaperVolumeRevision::inputIssues($s,$raw):[];
     // Keep the original history when a provider's rolling window drops its oldest bars.
     foreach($evalSymbols as $symbol=>$sector) {
         $merged=[];
@@ -93,19 +96,44 @@ $result=$journal->transact(function(&$s,$emit)use($pinned,$evalSymbols,$mode,$ve
     $pastRaw=function(string $symbol,int $date)use($raw,$cutoffs):array {
         return array_values(array_filter($raw[$symbol]??[],fn($b)=>CandleClock::closeTime($b,$symbol)<=min($date,$cutoffs[$symbol]??0)));
     };
+    $revisions=[];$acceptVolume=$volumePolicy && $inputIssues===[];
     foreach($s['frozen'] as $key=>$frozen) {
         [$symbol,$date]=explode(':',$key);
-        $hash=hash('sha256',PaperJournal::encode($pastRaw($symbol,(int)$date)));
-        if($hash!==$frozen['input_hash']) {
+        $past=$pastRaw($symbol,(int)$date);
+        $hash=hash('sha256',PaperJournal::encode($past));
+        $baseline=$volumePolicy?($s['accepted_volume_inputs'][$key]??$frozen['input_hash']):$frozen['input_hash'];
+        if($hash!==$baseline) {
+            $before=array_values(array_filter($s['history'][$symbol]??[],fn($b)=>$b['available_at']<=(int)$date));
+            $acceptVolume=$acceptVolume && hash('sha256',PaperJournal::encode($before))===$baseline && PaperVolumeRevision::volumeOnly($before,$past);
+            $revisions[$key]=['previous_hash'=>$baseline,'new_hash'=>$hash,'original_hash'=>$frozen['input_hash']];
+        }
+    }
+    if($revisions!==[] || $inputIssues!==[]) {
+        $details=PaperRevision::describe($s,$raw,$sources,($journal->read()['events']??[]),$now);
+        $details['input_issues']=$inputIssues;
+        $bytes=PaperJournal::encode($details);$reportHash=hash('sha256',$bytes);
+        PaperJournal::archive($directory.'/inputs',$reportHash,$bytes);
+        if(!$acceptVolume) {
             $s['halted']=true;$s['halt_reason']='historical_revision';
-            $details=PaperRevision::describe($s,$raw,$sources,($journal->read()['events']??[]),$now);
-            $bytes=PaperJournal::encode($details);$reportHash=hash('sha256',$bytes);
-            PaperJournal::archive($directory.'/inputs',$reportHash,$bytes);
-            $emit('data_revision',['snapshot'=>$key,'original_hash'=>$frozen['input_hash'],'new_hash'=>$hash,
+            $key=array_key_first($revisions);$revision=$key!==null?$revisions[$key]:[];
+            $emit('data_revision',['snapshot'=>$key,'original_hash'=>$revision['original_hash']??null,'new_hash'=>$revision['new_hash']??null,
+                'previous_accepted_hash'=>$revision['previous_hash']??null,'input_issues'=>$inputIssues,
                 'action'=>'halt_account_without_rewriting_history','report_hash'=>$reportHash,
                 'changed_rows'=>$details['change_count'],'classification'=>$details['classification']]);
             return;
         }
+        $priorHistory=[];
+        foreach($revisions as $key=>$revision) {
+            [$symbol]=explode(':',$key,2);
+            if(!isset($priorHistory[$symbol])) {
+                $bytes=PaperJournal::encode($s['history'][$symbol]);$hash=hash('sha256',$bytes);
+                PaperJournal::archive($directory.'/inputs',$hash,$bytes);$priorHistory[$symbol]=$hash;
+            }
+            $s['accepted_volume_inputs'][$key]=$revision['new_hash'];
+        }
+        $emit('volume_revision_accepted',['policy'=>'volume_only_v1','report_hash'=>$reportHash,
+            'inputs'=>$revisions,'prior_history_hashes'=>$priorHistory,'changed_rows'=>$details['change_count'],
+            'action'=>'preserve_decisions_orders_and_fills_use_revised_volume_for_future_decisions']);
     }
     \ChartEntryLab\PaperForwardExitPolicy::adopt($s,$emit,$now);
     $s['history']=$raw;

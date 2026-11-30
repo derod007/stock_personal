@@ -8,7 +8,7 @@ function t100check(bool $ok,string $why):void{if(!$ok)throw new RuntimeException
 
 $root=dirname(__DIR__);
 $fp='934012285f2ddb3867fff4576dba05fb7df290a36a987c36fc260e8917bbe465';
-t100check(PaperStrategyVersion::current($root)==='d19460b01938f173521c3086a26338c5c2fce6966dffadfd6d158e3fe9a897ee','operational release fingerprint matches recovery v2 preparation');
+t100check(PaperStrategyVersion::current($root)==='5b8d99ad0af0539dc60b6821113d21dfcf7205d9bfb2f63fe1d4810bf5b04244','operational release fingerprint matches volume revision release');
 
 $tradesPath=$root.'/'.PaperDatedTop100Trades::TRADES;
 $summaryPath=$root.'/'.PaperDatedTop100Trades::SUMMARY;

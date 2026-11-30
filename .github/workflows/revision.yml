@@ -10,3 +10,4 @@ jobs:
       - run: php -l bin/paper_account.php && php -l paper_revisions.php
       - run: php tests/revision.php
       - run: python3 tests/revision_integration.py
+      - run: python3 tests/volume_revision_integration.py

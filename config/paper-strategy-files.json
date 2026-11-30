@@ -16,6 +16,7 @@
   "src/PaperPortfolio.php",
   "src/PaperQuality.php",
   "src/PaperScanUniverse.php",
+  "src/PaperVolumeRevision.php",
   "src/PriceCandidate.php",
   "src/SpikeDump.php",
   "src/ThemeSmell.php",

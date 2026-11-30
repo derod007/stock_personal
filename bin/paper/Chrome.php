@@ -246,7 +246,7 @@ function paper_change_kind(string $kind): string
 
 function paper_account_field(string $id, string $label = '계좌', ?array $only = null): void
 {
-    $known = $only ?? ['paper-kr-recovery-v1', 'paper-kr', 'paper-us', 'research-kr-v1', 'research-us-v1'];
+    $known = $only ?? ['paper-kr-recovery-v2', 'paper-kr-recovery-v1', 'paper-kr', 'paper-us', 'research-kr-v1', 'research-us-v1'];
     if (!in_array($id, $known, true)) {
         $known[] = $id;
     }
@@ -260,7 +260,8 @@ function paper_account_field(string $id, string $label = '계좌', ?array $only 
 function paper_account_name(string $id): string
 {
     return match ($id) {
-        'paper-kr-recovery-v1' => '한국 모의 · 회복형 포함',
+        'paper-kr-recovery-v2' => '한국 모의 · 회복형 v2',
+        'paper-kr-recovery-v1' => '한국 모의 · 회복형 v1 (이전 기록)',
         'paper-kr' => '한국 모의 · 이전 기록',
         'paper-us' => '미국 모의',
         'research-kr-v1' => '한국 연구 10종목',

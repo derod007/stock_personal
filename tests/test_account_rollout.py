@@ -9,6 +9,36 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('roll_daily',ROOT/'bin/paper_daily.py')
 daily=importlib.util.module_from_spec(spec);spec.loader.exec_module(daily)
 class Rollout(unittest.TestCase):
+    def test_v2_routes_first_run_and_observers_without_reusing_v1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state=pathlib.Path(tmp);calls=[]
+            old=state/'paper-kr-recovery-v1-forward.json'
+            old.write_bytes(b'preserved halted v1 fixture')
+            config=ROOT/'config/paper-kr-recovery-v2.json'
+            def runner(cmd,**kw):
+                script=pathlib.Path(cmd[1]).name;calls.append(script)
+                self.assertEqual(kw['env']['PAPER_STATE_DIR'],str(state))
+                self.assertFalse(any('recovery-v1' in str(arg) for arg in cmd))
+                if script in ('paper_account_preflight.php','paper_scan_universe.php','paper_account.php'):
+                    self.assertIn('--config='+str(config),cmd)
+                if script=='paper_account_preflight.php':
+                    return SimpleNamespace(stdout=json.dumps({'status':'new_account','account':'paper-kr-recovery-v2'}))
+                if script=='paper_scan_universe.php':
+                    return SimpleNamespace(stdout=json.dumps({'ok':True,'symbols':{'005930.KS':'fixture'}}))
+                if script=='paper_account.php':
+                    self.assertIn('--mode=forward',cmd)
+                    return SimpleNamespace(stdout=json.dumps({'account':'paper-kr-recovery-v2','mode':'forward','halted':False}))
+                if script in ('paper_followup.php','paper_target_tracking.php','paper_envelope_research.php','paper_higher_low.php'):
+                    self.assertIn('--account=paper-kr-recovery-v2',cmd)
+                if script=='type1_track.php':self.assertFalse(any(str(x).startswith('--account=') for x in cmd))
+                return SimpleNamespace(stdout='{"status":"saved"}')
+            self.assertEqual(daily.update(config,state,runner),0)
+            self.assertEqual(calls[:5],['paper_account_preflight.php','paper_scan_universe.php','fetch_comparison_data.py','paper_patch_naver_daily.php','paper_account.php'])
+            self.assertEqual(calls[-1],'type1_track.php')
+            self.assertEqual(old.read_bytes(),b'preserved halted v1 fixture')
+            record=json.loads(next((state/'runs/paper-kr-recovery-v2-forward').glob('*.json')).read_text())
+            self.assertEqual(record['status'],'success')
+            self.assertFalse((state/'runs/paper-kr-recovery-v1-forward').exists())
     def test_zero_candidates_still_checks_account(self):
         with tempfile.TemporaryDirectory() as tmp:
             state=pathlib.Path(tmp);calls=[]

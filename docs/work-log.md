@@ -1,3 +1,10 @@
+## 2026-11-30 · Codex · 끝
+- 한 일: 한국 예약 runner의 설정을 recovery v2로 전환. 계좌 선택과 빈 화면 명령에 v2 연결. 기존 v1 기록·매매 규칙·예약 시각 유지.
+- 파일: bin/run_paper_daily.cmd, bin/paper/Chrome.php, paper.php, tests/account_rollout.php, tests/recovery_v2.php, tests/test_account_rollout.py, tests/test_paper_daily.py, docs/paper-recovery-v2-preparation.md, docs/work-log.md
+- 검증: 운영 사전점검 new_account/writes=false, v2 장부 없음. 임시 파이프라인·계좌 테스트 통과. 전략 지문 d19460b 유지. 다음 한국 예약 2026-11-30 20:20, 첫 실제 마감은 미검증.
+- 커밋: 별도 PR
+- 롤백: 첫 실행 전 runner 설정만 이전 연결로 복구 가능. v2 장부가 생기면 삭제·합치기 없이 보존하고 원인 확인.
+
 ## 2026-11-25 · Codex · 끝
 - 한 일: 새 KR recovery v2 설정과 기존 half_risk_v1 보호 적용 준비. 명시적 forward 버전 전환 목록 갱신, 중단·replay 거부 유지. 운영 계좌 생성·예약 전환 없음.
 - 파일: config/paper-kr-recovery-v2.json, config/paper-forward-upgrades.json, src/PaperForwardExitPolicy.php, tests/recovery_v2.php, .github/workflows/php-tests.yml, docs/paper-recovery-v2-preparation.md, docs/work-log.md

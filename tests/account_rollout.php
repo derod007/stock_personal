@@ -18,5 +18,5 @@ try{
  $j->transact(function(&$s,$emit){$s['version']=str_repeat('0',64);$emit('fixture',[]);});$h=hash_file('sha256',$path);
  exec($cmd.' 2>/dev/null',$ignored,$code);ar($code!==0&&hash_file('sha256',$path)===$h,'strategy mismatch refused without migration');
  ar(hash_file('sha256',$legacy)===$before&&file_get_contents($root.'/config/paper-kr.json')===$old,'old account and config preserved');
- ar(str_contains(file_get_contents($root.'/bin/run_paper_daily.cmd'),'--config=config\\paper-kr-recovery-v1.json'),'existing scheduler runner selects new config');
+ ar(str_contains(file_get_contents($root.'/bin/run_paper_daily.cmd'),'--config=config\\paper-kr-recovery-v2.json'),'existing scheduler runner selects new config');
 }finally{putenv('PAPER_STATE_DIR');foreach(glob($tmp.'/*') as $f)if(is_file($f))unlink($f);rmdir($tmp);}

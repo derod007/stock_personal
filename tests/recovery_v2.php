@@ -80,5 +80,8 @@ try {
     foreach(glob($tmp.'/*') as $file)if(is_file($file))unlink($file);
     rmdir($tmp);
 }
-checkV2(str_contains(file_get_contents($root.'/bin/run_paper_daily.cmd'),'paper-kr-recovery-v1.json'),'scheduled runner remains on v1');
+checkV2(str_contains(file_get_contents($root.'/bin/run_paper_daily.cmd'),'paper-kr-recovery-v2.json'),'scheduled runner selects v2');
 echo "RECOVERY_V2_PASS\n";
+require $root.'/bin/paper/Chrome.php';
+ob_start();paper_account_field('paper-kr-recovery-v2');$html=ob_get_clean();
+checkV2(str_contains($html,'value="paper-kr-recovery-v2" selected')&&str_contains($html,'value="paper-kr-recovery-v1"'),'account selector offers v2 and preserves v1 access');

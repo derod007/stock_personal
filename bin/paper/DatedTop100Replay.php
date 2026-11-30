@@ -35,9 +35,11 @@ final class PaperDatedTop100Replay
     public const PROTECTION_RUNTIME='2303a1b6c59353e3e53f5b49d011adb8e82a184e8cd9b31d86ed541c712b1c3f';
     // Only the forward recovery account allowlist changed; research/replay cannot opt in.
     public const RECOVERY_V2_RUNTIME='d19460b01938f173521c3086a26338c5c2fce6966dffadfd6d158e3fe9a897ee';
+    // The correction policy is restricted to recovery-v2 forward; replay remains strict.
+    public const VOLUME_REVISION_RUNTIME='5b8d99ad0af0539dc60b6821113d21dfcf7205d9bfb2f63fe1d4810bf5b04244';
     public static function supportsRuntime(string $version):bool
     {
-        return in_array($version,[self::STRATEGY_FINGERPRINT,self::PROTECTION_RUNTIME,self::RECOVERY_V2_RUNTIME],true);
+        return in_array($version,[self::STRATEGY_FINGERPRINT,self::PROTECTION_RUNTIME,self::RECOVERY_V2_RUNTIME,self::VOLUME_REVISION_RUNTIME],true);
     }
     public const YEAR_SECTOR_MAP='docs/historical-top100-20251008-20261008/sector-map-full-v2.json';
     public const YEAR_SECTOR_MAP_SHA256='08afb0b6f0be0106624364406d29a5a33851c65331e431467629f71600da1e8b';

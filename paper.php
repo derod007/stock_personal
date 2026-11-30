@@ -92,6 +92,7 @@ $unreal=$equity-$s['config']['initial_cash']-$s['realized'];
   <?php foreach(array_reverse(array_slice($d['events'],-80)) as $e): $p=$e['payload']; ?>
   <tr><td class="mono"><?= ph($e['id'].' / '.pt($e['recorded_at'])) ?></td><td><span class="badge"><?= ph(paper_ko((string) $e['type'])) ?></span></td><td><?php
   if($e['type']==='snapshot') echo ph(($p['symbol']??'').' · '.paper_ko((string) ($p['plan']['status']??'')).' · '.paper_ko((string) ($p['origin']??'')));
+  elseif($e['type']==='volume_revision_accepted') echo ph('거래량 정정 '.($p['changed_rows']??0).'개 봉 수용 · 기존 판단·주문·체결 보존 · 이후 판단부터 반영');
   elseif(in_array($e['type'],['protection_armed','protection_activated'],true)) echo ph(($p['symbol']??'').' · 손절 '.$p['initial_stop'].' → '.$p['new_stop'].' · 확인 종가 '.$p['trigger_close'].' · 적용 '.pt($p['active_at']??0));
   elseif(isset($p['symbol'])) echo ph((string) $p['symbol'].(isset($p['reason']) ? ' · '.paper_ko((string) $p['reason']) : ''));
   else echo ph(PaperJournal::encode($p));

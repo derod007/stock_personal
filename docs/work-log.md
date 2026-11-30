@@ -1,3 +1,10 @@
+## 2026-11-30 · Codex · 거래량 정정 수용 완료
+- 한 일: v2 KRW forward만 과거 거래량 정정 수용. 고정 판단·주문·체결을 보존하고 정정 전 이력·변경 보고서·수용 해시를 별도 기록. 가격/봉 구조/유효하지 않은 거래량은 중단 유지.
+- 파일: src/PaperVolumeRevision.php, bin/paper_account.php, config/paper-strategy-files.json, config/paper-forward-upgrades.json, bin/paper/DatedTop100Replay.php, bin/paper/Chrome.php, paper.php, paper_revisions.php, tests/volume_revision_integration.py, tests/account_replay.php, tests/dated_top100_trades.php, .github/workflows/revision.yml, docs/paper-volume-revision-policy.md
+- 검증: 합성 입력 실제 CLI 통합 테스트와 기존 버전·revision·forward 보호·연구 재생 테스트. 기존 v1 장부 불변, 운영 수집 미실행, v2 장부 없음.
+- 커밋: 별도 PR
+- 롤백: 수용 이력이 생긴 계좌를 이전 코드로 실행하지 않음. 정정 전 자료와 장부를 보존하고 별도 검토.
+
 ## 2026-11-30 · Codex · 끝
 - 한 일: 한국 예약 runner의 설정을 recovery v2로 전환. 계좌 선택과 빈 화면 명령에 v2 연결. 기존 v1 기록·매매 규칙·예약 시각 유지.
 - 파일: bin/run_paper_daily.cmd, bin/paper/Chrome.php, paper.php, tests/account_rollout.php, tests/recovery_v2.php, tests/test_account_rollout.py, tests/test_paper_daily.py, docs/paper-recovery-v2-preparation.md, docs/work-log.md

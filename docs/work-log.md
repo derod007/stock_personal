@@ -1,3 +1,10 @@
+## 2026-12-01 · Codex · v2 마감 확인과 신규 계좌 진단 경고 수정
+- 한 일: 11/30 마감 성공, 100종목 중 98개 평가·추천 0·시세 오류 2 확인. 주문 대상 없어 계좌 단계 생략·v2 장부 없음. 신규 계좌 진단 화면의 null 상태 접근 경고 수정.
+- 파일: paper_diagnostics.php, tests/diagnostics_empty.php, .github/workflows/php-tests.yml
+- 검증: 실제 브라우저 경고 재현·수정 후 제거 확인. 빈 계좌 조회 무쓰기 회귀와 기존 v8 진단 테스트 통과. 조회 전후 스캔 캐시·11/30 스냅샷·v1 장부·v2 실행 기록 해시 불변. 수집·계좌 갱신 미실행.
+- 커밋: 별도 PR. v2 주문·체결은 운영 신호가 아직 없어 미검증.
+- 롤백: 화면의 빈 상태 검사만 되돌리면 됨. 운영 장부 변경 없음.
+
 ## 2026-12-01 · Codex · 동일 신호 진입 가격 비교 완료
 - 한 일: 고정한 547·578개 신호의 기존 낮은 지정가 결과 전부 재현. 확인가/낮은 지정가에 같은 half_risk_v1·비용을 적용한 기회당 손익 비교. B−A 평균은 +0.7168%p와 −0.3226%p로 운영 채택 근거 부족.
 - 파일: bin/paired_rr_entry.php, tests/paired_rr_entry.php, docs/paired-rr-entry/, .github/workflows/php-tests.yml

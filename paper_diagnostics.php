@@ -31,7 +31,7 @@ paper_open(['title'=>'실행·추천 진단','page'=>'diagnostics','account'=>$i
 </section>
 <section class="panel">
 <h2 class="paper-section-title">추천·주문 진단</h2>
-<?php if($error): ?><p class="paper-alert"><?= dh($error) ?></p><?php elseif(!$d['state']): ?><p class="paper-note">아직 계좌 기록이 없습니다. 실행 상태부터 확인하세요.</p><?php else: ?>
+<?php if($error): ?><p class="paper-alert"><?= dh($error) ?></p><?php elseif(empty($d['state'])): ?><p class="paper-note">아직 계좌 기록이 없습니다. 실행 상태부터 확인하세요.</p><?php else: ?>
 <?php if(!empty($d['state']['halted'])): ?><p class="paper-alert">계좌 중단: <?= dh(paper_ko((string) ($d['state']['halt_reason']??'unknown'))) ?>. 정상적인 추천 없음과 다릅니다.</p><?php endif ?>
 <p class="paper-note">마지막 기록 거래일 <?= dh(dt($report['latest_session'])) ?> KST를 기준으로 최근 30일을 집계합니다. 오늘까지 최신 데이터라는 뜻은 아닙니다. 종목·거래일별 평가 건수이며 같은 종목이 여러 번 포함됩니다.</p>
 <p class="paper-note">주문 실행 결과는 이전에 만든 주문을 포함하므로 같은 기간의 추천 건수와 직접 나눠 체결률을 계산하지 않습니다. 제외 사유는 처음 걸린 조건 하나이며, 품질 사유는 한 평가에 여러 개일 수 있습니다.</p>

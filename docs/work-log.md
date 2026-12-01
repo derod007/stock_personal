@@ -1,3 +1,10 @@
+## 2026-12-01 · Codex · 동일 신호 진입 가격 비교 완료
+- 한 일: 고정한 547·578개 신호의 기존 낮은 지정가 결과 전부 재현. 확인가/낮은 지정가에 같은 half_risk_v1·비용을 적용한 기회당 손익 비교. B−A 평균은 +0.7168%p와 −0.3226%p로 운영 채택 근거 부족.
+- 파일: bin/paired_rr_entry.php, tests/paired_rr_entry.php, docs/paired-rr-entry/, .github/workflows/php-tests.yml
+- 검증: 입력 해시 실행 전후 및 신호 당시 입력 일치, 기존 체결 1125개 일치, 결과 재합산·보호 청산·기존 패턴 재생 테스트 통과. 운영 파일·매매 규칙 변경 없음.
+- 커밋: 별도 PR. 원자료는 로컬 연구 폴더가 필요하며 저장 결과 재합산은 저장소만으로 가능.
+- 롤백: 연구 CLI·보고서 제거. 운영 영향 없음.
+
 ## 2026-11-30 · Codex · 거래량 정정 수용 완료
 - 한 일: v2 KRW forward만 과거 거래량 정정 수용. 고정 판단·주문·체결을 보존하고 정정 전 이력·변경 보고서·수용 해시를 별도 기록. 가격/봉 구조/유효하지 않은 거래량은 중단 유지.
 - 파일: src/PaperVolumeRevision.php, bin/paper_account.php, config/paper-strategy-files.json, config/paper-forward-upgrades.json, bin/paper/DatedTop100Replay.php, bin/paper/Chrome.php, paper.php, paper_revisions.php, tests/volume_revision_integration.py, tests/account_replay.php, tests/dated_top100_trades.php, .github/workflows/revision.yml, docs/paper-volume-revision-policy.md

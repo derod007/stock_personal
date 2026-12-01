@@ -19,6 +19,7 @@ jobs:
           php -l paper_rr.php
       - name: Regression
         run: |
+          php tests/paired_rr_entry.php
           php tests/account_rollout.php
           php tests/half_risk_protection.php
           php tests/forward_protection.php

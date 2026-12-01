@@ -56,8 +56,8 @@ final class PairedRrEntry
     public static function run(string $history,string $pinsPath):array
     {
         $pinsBytes=file_get_contents($pinsPath); $pins=json_decode($pinsBytes,true,512,JSON_THROW_ON_ERROR);
-        $result=['version'=>'paired_rr_entry_v1','inputs_sha256'=>hash('sha256',$pinsBytes),'protection'=>'half_risk_v1','periods'=>[]];
-        $allFiles=[$pinsPath=>$result['inputs_sha256']];
+        $result=['version'=>'paired_rr_entry_v1','inputs_lf_sha256'=>PaperStrategyVersion::fileHash($pinsPath),'protection'=>'half_risk_v1','periods'=>[]];
+        $allFiles=[$pinsPath=>hash('sha256',$pinsBytes)];
         foreach($pins['periods'] as $p) {
             $dir=$history.'/'.$p['dataset']; $reportPath=$history.'/'.$p['report'];
             $files=[$reportPath=>$p['report_sha256']];
@@ -111,7 +111,7 @@ final class PairedRrEntry
         foreach($allFiles as $path=>$hash)self::verify($path,$hash);
         $result['inputs_unchanged']=true;
         foreach(['bin/paired_rr_entry.php','bin/paper/PatternReplay.php','src/TradeSimulator.php','src/CandleClock.php','bin/paper/RrAudit.php'] as $path)
-            $result['code_sha256'][$path]=hash_file('sha256',dirname(__DIR__).'/'.$path);
+            $result['code_lf_sha256'][$path]=PaperStrategyVersion::fileHash(dirname(__DIR__).'/'.$path);
         return $result;
     }
 }

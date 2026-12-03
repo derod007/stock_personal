@@ -1,3 +1,10 @@
+## 2026-12-03 · Codex · 상승추세 스캔 탭
+- 한 일: 국내 거래대금 스캔의 완료 일봉 상승 추세와 기존 가격 계획을 별도 탭에서 표시. 지정가 계획과 관찰 후보를 분리하고 진입·손절·목표·비용 전 손익비를 보여 줌.
+- 파일: index.php, bin/paper/TrendScanPanel.php, tests/scan_entry_view.php
+- 검증: 임시 복사본으로 실데이터 10종목 평가 및 후보 0건 화면 확인. 확인 계획·대기 구간·조회 실패 표시는 회귀 테스트 확인.
+- 커밋: 별도 PR.
+- 롤백: 새 탭과 표시 코드 제거.
+
 ## 2026-12-01 · Codex · v2 마감 확인과 신규 계좌 진단 경고 수정
 - 한 일: 11/30 마감 성공, 100종목 중 98개 평가·추천 0·시세 오류 2 확인. 주문 대상 없어 계좌 단계 생략·v2 장부 없음. 신규 계좌 진단 화면의 null 상태 접근 경고 수정.
 - 파일: paper_diagnostics.php, tests/diagnostics_empty.php, .github/workflows/php-tests.yml

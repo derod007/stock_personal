@@ -68,10 +68,11 @@ $currentQuote = is_array($result) && !empty($result['symbol'])
     ? (new CurrentQuoteClient())->fetch((string)$result['symbol']) : null;
 
 $scanType = isset($_GET['scan']) ? (string) $_GET['scan'] : '';
-$scanMode = in_array($scanType, ['kr_amount', 'kr_amount_kospi'], true)
+$scanMode = in_array($scanType, ['kr_amount', 'kr_amount_kospi', 'kr_trend'], true)
     && $tab === AlphaEntries::TAB_NORAMU;
+$trendScan = $scanMode && $scanType === 'kr_trend';
 $scanMarket = $scanType === 'kr_amount_kospi' ? 'kospi' : 'all';
-$scanParam = $scanMarket === 'kospi' ? 'kr_amount_kospi' : 'kr_amount';
+$scanParam = $trendScan ? 'kr_trend' : ($scanMarket === 'kospi' ? 'kr_amount_kospi' : 'kr_amount');
 $scanLimit = isset($_GET['limit']) ? (int) $_GET['limit'] : 100;
 $scanLimit = max(10, min(100, $scanLimit));
 $scanRefresh = isset($_GET['refresh']) && (string) $_GET['refresh'] === '1';
@@ -99,12 +100,14 @@ if ($scanMode) {
         market: $scanMarket,
         interactive: true,
     );
-    require_once __DIR__ . '/bin/paper/EntryJourney.php';
-    try {
-        $stateDir = getenv('PAPER_STATE_DIR') ?: dirname(__DIR__) . '/stock-personal-paper';
-        $scanReport['entry_journey'] = PaperEntryJourney::saveManual($stateDir . '/entry-observations/manual', $scanReport);
-    } catch (Throwable $e) {
-        $scanReport['entry_journey'] = ['status'=>'error', 'saved'=>false, 'error'=>'진입 관찰 기록 저장 실패 · 폴더 권한/디스크 확인'];
+    if (!$trendScan) {
+        require_once __DIR__ . '/bin/paper/EntryJourney.php';
+        try {
+            $stateDir = getenv('PAPER_STATE_DIR') ?: dirname(__DIR__) . '/stock-personal-paper';
+            $scanReport['entry_journey'] = PaperEntryJourney::saveManual($stateDir . '/entry-observations/manual', $scanReport);
+        } catch (Throwable $e) {
+            $scanReport['entry_journey'] = ['status'=>'error', 'saved'=>false, 'error'=>'진입 관찰 기록 저장 실패 · 폴더 권한/디스크 확인'];
+        }
     }
     if (isset($_GET['format']) && (string) $_GET['format'] === 'json') {
         header('Content-Type: application/json; charset=utf-8');
@@ -238,6 +241,7 @@ $qsBase = 'tab=' . rawurlencode($tab)
 $qsProfile = $qsBase;
 $shellClass = $scanMode ? 'shell shell--wide' : 'shell shell--decide';
 $pageTitle = match (true) {
+    $trendScan => '상승추세 스캔',
     $scanMode && $scanMarket === 'kospi' => '코스피 거래대금 스캔',
     $scanMode => '국장 통합 거래대금 스캔',
     $tab === AlphaEntries::TAB_DIGINGONYOU => '기타',
@@ -445,9 +449,9 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
         <?php endforeach; ?>
         <?php if ($tab === AlphaEntries::TAB_NORAMU || $scanMode): ?>
           <a
-            class="tabs__link<?= $scanMode && $scanMarket === 'all' ? ' is-active' : '' ?>"
+            class="tabs__link<?= $scanMode && !$trendScan && $scanMarket === 'all' ? ' is-active' : '' ?>"
             href="?<?= h($qsProfile) ?>&scan=kr_amount&limit=100"
-            <?= $scanMode && $scanMarket === 'all' ? 'aria-current="page"' : '' ?>
+            <?= $scanMode && !$trendScan && $scanMarket === 'all' ? 'aria-current="page"' : '' ?>
           >거래대금 스캔</a>
           <a
             class="tabs__link<?= $scanMode && $scanMarket === 'kospi' ? ' is-active' : '' ?>"
@@ -455,6 +459,7 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
             <?= $scanMode && $scanMarket === 'kospi' ? 'aria-current="page"' : '' ?>
           >거래대금 스캔(코스피)</a>
           <a class="tabs__link" href="type1_scan.php">거래대금 스캔(유형1)</a>
+          <a class="tabs__link<?= $trendScan ? ' is-active' : '' ?>" href="?<?= h($qsProfile) ?>&amp;scan=kr_trend&amp;limit=30"<?= $trendScan ? ' aria-current="page"' : '' ?>>상승추세 스캔</a>
           <a class="tabs__link" href="swing_research.php">스윙 연구</a>
         <?php endif; ?>
         <a class="tabs__link" href="paper.php">모의 계좌</a>
@@ -483,15 +488,15 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
       <div class="scan__head">
         <div>
           <h2>
-            <?= $scanMarket === 'kospi' ? '코스피 거래대금 스캔' : '국장 거래대금 스캔' ?>
-            <?= tip(($scanMarket === 'kospi'
+            <?= $trendScan ? '상승추세 스캔' : ($scanMarket === 'kospi' ? '코스피 거래대금 스캔' : '국장 거래대금 스캔') ?>
+            <?php if (!$trendScan): ?><?= tip(($scanMarket === 'kospi'
                 ? "코스피 거래대금 상위에 구조 점수를 붙입니다. 스팩, ETF, ETN, 단일종목 레버리지는 빼고 다음 종목으로 채웁니다."
                 : "코스피·코스닥 거래대금 상위에 구조 점수를 붙입니다. 스팩, ETF, ETN, 단일종목 레버리지는 빼고 다음 종목으로 채웁니다.")
                 . "
 상단 «오늘 돈 몰린 곳»은 네이버 테마 등락 + 대금 TOP 급등(ETF 제외).
 «테마 냄새»는 테마가 아직 안 올라도 대금이 한 번 찔러 본 곳. 구경·내려오면이지 추격이 아닙니다.
 지정가 계획 검토 = 완료봉 패턴과 실제 지정가 계획 확인. 관심 구간 도달이나 주문 체결을 뜻하지 않습니다.
-결과는 약 5분 캐시. «새로고침»은 시세를 다시 받습니다.") ?>
+결과는 약 5분 캐시. «새로고침»은 시세를 다시 받습니다.") ?><?php endif; ?>
           </h2>
           <p class="scan__meta">
             <?= $scanMarket === 'kospi' ? '코스피 전용' : '코스피+코스닥' ?> · <?= h($profile->label) ?>
@@ -504,7 +509,9 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
           <a class="btn-scan btn-scan--ghost" href="?<?= h($qsProfile) ?>&scan=<?= h($scanParam) ?>&limit=<?= (int) $scanLimit ?>&refresh=1">새로고침</a>
         </div>
       </div>
-      <?php if (is_array($scanReport)): ?>
+      <?php if ($trendScan): ?>
+        <?php require __DIR__.'/bin/paper/TrendScanPanel.php'; trend_scan_panel($scanReport, $qsProfile); ?>
+      <?php elseif (is_array($scanReport)): ?>
         <p><a href="paper_journey.php?account=paper-kr&amp;profile=<?= h($profileId) ?>">진입 확인 → 결과 보기</a> · <a href="paper_changes.php?account=paper-kr&amp;profile=<?= h($profileId) ?>">오늘 달라진 종목</a>
         · <?= !empty($scanReport['entry_journey']['saved']) ? '수동 관찰 기록 보존됨' : h($scanReport['entry_journey']['error'] ?? '수동 관찰 기록 없음') ?></p>
         <?php

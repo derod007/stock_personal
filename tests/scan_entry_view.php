@@ -42,3 +42,30 @@ sv($ranked[0]['symbol']==='samsung','ready plans sort by actual limit distance, 
 foreach([46260,55200] as $px){$bad=$samsung;$bad['price']=$px;sv(!ScanEntryView::decorate($bad)['entry_view']['confirmed'],'actual stop/target boundary demotes display');}
 sv($samsung['order_plan']===$plan,'display never mutates operational plan');
 echo "SCAN_ENTRY_VIEW_PASS\n";
+
+require_once __DIR__.'/../bin/paper/Chrome.php';
+require_once __DIR__.'/../bin/paper/TrendScanPanel.php';
+$up = ['daily'=>'up','weekly'=>'range','label'=>'주봉 횡보 / 일봉 상승'];
+$make = static fn(array $row, array $overrides=[]): array =>
+    array_replace($row, ['ok'=>true, 'trend_context'=>$up, 'name'=>'<&>'], $overrides);
+$trendRows = ScanEntryView::rows([
+    $make($near),
+    $make($ready),
+    $make($fallback),
+    $make($blocked),
+    $make($hana),
+    $make($ready, ['trend_context'=>['daily'=>'up','weekly'=>'down']]),
+    $make($ready, ['trend_context'=>['daily'=>'range','weekly'=>'up']]),
+    $make($ready, ['ok'=>false]),
+]);
+$picks = trend_scan_rows($trendRows);
+sv(count($picks)===2 && $picks[0]['confirmed'] && !$picks[1]['confirmed'], 'trend scan keeps confirmed and waiting, excluding blocked, failed, and non-up rows');
+sv($picks[0]['low']===42000 && $picks[1]['low']===39173, 'trend scan displays actual limit and candidate band separately');
+ob_start();
+trend_scan_panel(['ok'=>true,'rows'=>$trendRows], 'profile=account1');
+$html = ob_get_clean();
+sv(str_contains($html,'지정가 계획 1개 · 관찰 후보 1개') && str_contains($html,'&lt;&amp;&gt;') && !str_contains($html,'<&>'), 'trend scan HTML shows both states and escapes names');
+ob_start();
+trend_scan_panel(['ok'=>false], '');
+$failure = ob_get_clean();
+sv(str_contains($failure,'role="alert"') && !str_contains($failure,'지정가 계획'), 'scan failure stays distinct from zero candidates');

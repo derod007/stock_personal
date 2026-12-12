@@ -67,6 +67,25 @@ $html = ob_get_clean();
 sv(str_contains($html,'지정가 계획 1개 · 관찰 후보 1개') && str_contains($html,'&lt;&amp;&gt;') && !str_contains($html,'<&>'), 'trend scan HTML shows both states and escapes names');
 sv(str_contains($html, '<td class="mono">16.6%</td>') && str_contains($html, '<td class="mono">10.6% ~ 15.2%</td>'),
     'trend scan stop width uses the confirmed entry and both ends of the observation band');
+sv(str_contains($html, '<th scope="rowgroup" colspan="10">지정가 계획</th>')
+    && str_contains($html, '<th scope="rowgroup" colspan="10">관찰 후보</th>'), 'trend scan renders separate groups');
+$observe = static fn(string $symbol, int $price, int $stop, int $target): array =>
+    $make($near, ['symbol'=>$symbol, 'price'=>$price,
+        'entry_candidate'=>['low'=>90,'high'=>110,'stop'=>$stop,'target'=>$target]]);
+$rankedPicks = trend_scan_rows(ScanEntryView::rows([
+    $observe('inside_low_rr', 100, 80, 120),
+    $observe('inside_wider', 100, 70, 145),
+    $observe('far_high_rr', 140, 80, 200),
+    $observe('inside_narrower', 100, 85, 125),
+    $observe('below_band', 89, 80, 120),
+    $make($ready),
+]));
+sv(array_column(array_column($rankedPicks, 'row'), 'symbol') ===
+    ['ready','inside_narrower','inside_wider','below_band','far_high_rr','inside_low_rr'],
+    'confirmed group first, then RR threshold, distance and smaller stop width');
+sv($rankedPicks[2]['review_rr'] === 1.5 && $rankedPicks[3]['review_price']===90 && $rankedPicks[4]['review_price']===110
+    && $rankedPicks[0]['review_price']===42000,
+    '1.5 qualifies and review price uses the quote, nearest band edge or confirmed limit');
 foreach (['rejected_rr'=>'반등 확인 · 손익비 부족', 'await_confirmation'=>'반등 확인 대기'] as $status=>$label) {
     $observations = ScanEntryView::rows([$make($near, ['entry_status'=>$status])]);
     ob_start();

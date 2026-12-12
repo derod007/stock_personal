@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+const PAPER_KR_FORWARD = 'paper-kr-recovery-v2';
+
 function paper_esc(mixed $v): string
 {
     return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -308,6 +310,9 @@ function paper_open(array $opts): void
     $experiment = $opts['experiment'] ?? 'us-identity';
     $week = $opts['week'] ?? '';
     $q = 'account=' . rawurlencode($account) . '&mode=' . rawurlencode($mode);
+    if (isset($opts['profile']) && in_array($opts['profile'], ['account1','custom','isa'], true)) {
+        $q .= '&profile=' . rawurlencode($opts['profile']);
+    }
     if ($week !== '') {
         $q .= '&week=' . rawurlencode($week);
     }
@@ -336,7 +341,8 @@ function paper_open(array $opts): void
         $isKr = true;
     } else {
         $usHref = $script . '?' . preg_replace('/account=[^&]*/', 'account=paper-us', $q);
-        $krHref = $script . '?' . preg_replace('/account=[^&]*/', 'account=paper-kr', $q);
+        $kr = $mode === 'forward' ? PAPER_KR_FORWARD : 'paper-kr';
+        $krHref = $script . '?' . preg_replace('/account=[^&]*/', 'account=' . $kr, $q);
     }
     $on = static fn (string $p): string => $p === $page ? ' is-active' : '';
     $now = static fn (string $p): string => $p === $page ? ' aria-current="page"' : '';

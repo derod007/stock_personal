@@ -1,6 +1,50 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/Chrome.php';
+
+/** The other-author lens may have its own score. Only the chart breakdown backs this heading. */
+function paper_chart_score(array $proposal): ?int
+{
+    $score = $proposal['score_breakdown']['final_score'] ?? null;
+    return is_numeric($score) ? (int)$score : null;
+}
+
+function paper_middle_position(mixed $price, ?array $zone): string
+{
+    $lo = $zone['low'] ?? null;
+    $hi = $zone['high'] ?? null;
+    if (!is_numeric($price) || !is_numeric($lo) || !is_numeric($hi)
+        || $price <= 0 || $lo <= 0 || $hi < $lo) return '미확정';
+    return $price < $lo ? '구간 아래' : ($price > $hi ? '구간 위' : '구간 안');
+}
+
+/** Read the old structure classification separately from the final shared plan. */
+function paper_noramu_context(array $features, array $decision, array $proposal): void
+{
+    $zone = $decision['entry_zone'] ?? null;
+    $price = $features['price'] ?? null;
+    $position = paper_middle_position($price, $zone);
+    $live = ($proposal['analysis_mode'] ?? '') === 'intraday';
+    $interest = ($decision['action'] ?? '') === 'add_on_pullback';
+    $plan = $proposal['trade_plan'] ?? [];
+    $state = $live ? '장중 잠정 · 마감 대기'
+        : (($plan['ready'] ?? false) ? '지정가 검토 가능' : '진입 미확정');
+    echo '<article class="info-card"><h3>노라무식 중간 가격대 · 관찰용</h3><p>';
+    echo $interest ? '분할매수 구조 조건 충족' : '분할매수 구조 조건 미충족';
+    echo ' · 중간값 ±4% ';
+    if ($position !== '미확정') {
+        echo paper_esc(paper_number($zone['low']).'~'.paper_number($zone['high']));
+    }
+    echo ' · '.($live ? '장중 분석가 ' : '분석 종가 ').paper_esc(paper_number($price));
+    echo ' <strong>'.$position.'</strong>';
+    if ($interest && $position !== '구간 안') {
+        echo $position === '미확정' ? ' · 가격 조건 미확정' : ' · 가격 조건 미충족';
+    }
+    echo '</p>';
+    echo '<p>공통 진입 판단 · <strong>'.$state.'</strong> · '.paper_esc($plan['reason'] ?? '근거 미기록').'</p>';
+    echo '<p class="paper-note">관심 조건은 차트 구조를 봅니다. 가격대 도달과 주문 가능 여부는 따로 확인합니다.</p></article>';
+}
+
 /** Render the exact recorded breakdown in both simple and analysis mode. */
 function paper_score_panel(?array $breakdown,string $basis):void
 {

@@ -35,7 +35,7 @@ function rkst(?int $t): string
     return $t ? (new DateTimeImmutable('@' . $t))->setTimezone(new DateTimeZone('Asia/Seoul'))->format('Y-m-d H:i') : '—';
 }
 
-$id = $_GET['account'] ?? 'paper-kr';
+$id = $_GET['account'] ?? PAPER_KR_FORWARD;
 $mode = $_GET['mode'] ?? 'forward';
 if (!is_string($id) || preg_match('/^[a-z0-9_-]{1,64}$/', $id) !== 1 || !in_array($mode, ['forward', 'replay'], true)) {
     http_response_code(400);

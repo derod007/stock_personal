@@ -462,7 +462,7 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
           <a class="tabs__link<?= $trendScan ? ' is-active' : '' ?>" href="?<?= h($qsProfile) ?>&amp;scan=kr_trend&amp;limit=30"<?= $trendScan ? ' aria-current="page"' : '' ?>>상승추세 스캔</a>
           <a class="tabs__link" href="swing_research.php">스윙 연구</a>
         <?php endif; ?>
-        <a class="tabs__link" href="paper.php">모의 계좌</a>
+        <a class="tabs__link" href="paper.php?account=<?= PAPER_KR_FORWARD ?>&amp;mode=forward">모의 계좌</a>
       </nav>
       <nav class="mode-toggle" aria-label="표시 모드">
         <?php
@@ -512,7 +512,7 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
       <?php if ($trendScan): ?>
         <?php require __DIR__.'/bin/paper/TrendScanPanel.php'; trend_scan_panel($scanReport, $qsProfile); ?>
       <?php elseif (is_array($scanReport)): ?>
-        <p><a href="paper_journey.php?account=paper-kr&amp;profile=<?= h($profileId) ?>">진입 확인 → 결과 보기</a> · <a href="paper_changes.php?account=paper-kr&amp;profile=<?= h($profileId) ?>">오늘 달라진 종목</a>
+        <p><a href="paper_journey.php?account=<?= PAPER_KR_FORWARD ?>&amp;profile=<?= h($profileId) ?>">진입 확인 → 결과 보기</a> · <a href="paper_changes.php?account=<?= PAPER_KR_FORWARD ?>&amp;profile=<?= h($profileId) ?>">오늘 달라진 종목</a>
         · <?= !empty($scanReport['entry_journey']['saved']) ? '수동 관찰 기록 보존됨' : h($scanReport['entry_journey']['error'] ?? '수동 관찰 기록 없음') ?></p>
         <?php
           $scanSummary = is_array($scanReport['summary'] ?? null) ? $scanReport['summary'] : [];
@@ -996,6 +996,7 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
 
     <?php if (is_array($proposal)): ?>
       <?php
+        $chartScore = paper_chart_score($proposal);
         $actionLabel = is_array($explain)
             ? (string) ($explain['action_label'] ?? $proposal['action'])
             : (string) $proposal['action'];
@@ -1043,8 +1044,8 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
         $memoDate = $memoNow->format('n/j');
         $memoTime = $memoNow->format('H:i');
         $memoCurrent = is_numeric($px) ? fmtNum($px, $pxDec) . '원' : '—';
-        if (isset($proposal['score']) && is_numeric($proposal['score'])) {
-            $memoCurrent .= ' (' . $analysisLabel . ' 분석 ' . (int) $proposal['score'] . '점)';
+        if ($chartScore !== null) {
+            $memoCurrent .= ' (' . $analysisLabel . ' 차트 구조 ' . $chartScore . '점)';
         }
         $memoEntry = is_numeric($liveEntryMid)
             ? fmtNum($liveEntryMid, $pxDec) . '원'
@@ -1183,8 +1184,8 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
             </p>
           </div>
           <p class="score" data-action="<?= h((string) $proposal['action']) ?>" title="구조 점수">
-            <span class="score__num"><?= h((string) ($proposal['score'] ?? '—')) ?></span>
-            <span class="score__label"><?= h($analysisLabel) ?> 점수<?= tip("일봉 구조 점수 0~100. 불법과외1·가로 매물대·고점 붕괴/역저점·급등후급락 가감 포함.") ?></span>
+            <span class="score__num"><?= h((string) ($chartScore ?? '—')) ?></span>
+            <span class="score__label"><?= h($analysisLabel) ?> 차트 구조 점수<?= tip("일봉 구조 점수 0~100. 불법과외1·가로 매물대·고점 붕괴/역저점·급등후급락 가감 포함.") ?></span>
           </p>
         </div>
 
@@ -1195,6 +1196,10 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
           <?php endif; ?>
         </p>
         <?php if ($breakout20 !== null) paper_breakout20_panel($breakout20); ?>
+        <?php if ($tab !== AlphaEntries::TAB_DIGINGONYOU && is_array($result['features'] ?? null)) {
+            $structure = \ChartEntryLab\AccountPlaybook::forProfile($profileId)->decide($result['features'], $result['symbol']);
+            paper_noramu_context($result['features'], $structure, $proposal);
+        } ?>
         <?php paper_score_panel($scoreBreakdown, (string) ($proposal['analysis_note'] ?? $analysisLabel)); ?>
         <?php paper_pattern_panel(\ChartEntryLab\PatternEvidence::capture($proposal)); ?>
 

@@ -3,13 +3,13 @@ declare(strict_types=1);
 require __DIR__.'/bin/bootstrap.php';
 require_once __DIR__.'/bin/paper/DailyChanges.php';
 require_once __DIR__.'/bin/paper/Chrome.php';
-$id=$_GET['account']??'paper-kr';$profile=$_GET['profile']??'account1';$day=$_GET['day']??PaperDailyChanges::day(time());
+$id=$_GET['account']??PAPER_KR_FORWARD;$profile=$_GET['profile']??'account1';$day=$_GET['day']??PaperDailyChanges::day(time());
 if(!is_string($id)||!preg_match('/^[a-z0-9_-]{1,64}$/',$id)||!in_array($profile,['account1','custom','isa'],true)||!is_string($day)||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$day)||!checkdate((int)substr($day,5,2),(int)substr($day,8,2),(int)substr($day,0,4))){http_response_code(400);exit('잘못된 조회');}
 function dcTime($t):string{return $t?(new DateTimeImmutable('@'.(int)$t))->setTimezone(new DateTimeZone('Asia/Seoul'))->format('m-d H:i:s'):'—';}
 function dcLabel($s):string{return ['new_ready'=>'새 진입 확인','lost_ready'=>'진입 확인 해제','first_seen_ready'=>'첫 관측 확인 · 이전 비교 없음','fill'=>'체결','exit'=>'청산','unfilled'=>'미체결 만료','cancelled_before_entry'=>'진입 전 취소','order_cancelled'=>'주문 취소'][$s]??paper_ko((string)$s);}
 function dcNum($v):string{return paper_number($v);}
 $r=PaperDailyChanges::read(getenv('PAPER_STATE_DIR')?:dirname(__DIR__).'/stock-personal-paper',$id,$profile,$day);
-paper_open(['title'=>'오늘 달라진 종목','page'=>'changes','account'=>$id,'mode'=>'forward']);
+paper_open(['title'=>'오늘 달라진 종목','page'=>'changes','account'=>$id,'mode'=>'forward','profile'=>$profile]);
 ?>
 <form class="paper-filter"><?php paper_account_field($id); ?><label>날짜 (한국 시간) <input type="date" name="day" value="<?= paper_esc($day) ?>"></label><label>수동 프로필 <select name="profile"><?php foreach(['account1','custom','isa'] as $v): ?><option value="<?= paper_esc($v) ?>" <?= $profile===$v?'selected':'' ?>><?= paper_esc(['account1'=>'기본 설정','custom'=>'사용자 설정','isa'=>'ISA 설정'][$v]) ?></option><?php endforeach ?></select></label><button>조회</button></form>
 <p class="paper-lede">저장된 판정 변화와 체결·종료를 모아 봅니다. <a href="paper_journey.php?<?= paper_esc(http_build_query(['account'=>$id,'profile'=>$profile])) ?>">진입 확인 → 결과 상세</a></p>

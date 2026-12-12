@@ -5,7 +5,7 @@ require_once __DIR__.'/bin/paper/EntryJourney.php';
 require_once __DIR__.'/bin/paper/Chrome.php';
 require_once __DIR__.'/bin/paper/PatternPanel.php';
 use ChartEntryLab\ScanEntryView;
-$id=$_GET['account']??'paper-kr';$profile=$_GET['profile']??'account1';$source=$_GET['source']??'all';
+$id=$_GET['account']??PAPER_KR_FORWARD;$profile=$_GET['profile']??'account1';$source=$_GET['source']??'all';
 if(!is_string($id)||!preg_match('/^[a-z0-9_-]{1,64}$/',$id)||!in_array($profile,['account1','custom','isa'],true)||!in_array($source,['all','manual_scan','completed_audit'],true)){http_response_code(400);exit('잘못된 조회');}
 function jt($v):string{return is_numeric($v)&&$v>0?(new DateTimeImmutable('@'.(int)$v))->setTimezone(new DateTimeZone('Asia/Seoul'))->format('Y-m-d H:i:s'):'—';}
 function jn($v):string{return paper_number($v);}
@@ -15,7 +15,7 @@ $error=null;$r=['rows'=>[],'errors'=>[]];
 try{$r=PaperEntryJourney::read(getenv('PAPER_STATE_DIR')?:dirname(__DIR__).'/stock-personal-paper',$id,$profile);}catch(Throwable $e){$error='기록을 읽지 못했습니다. 후속 기록 파일을 확인하세요.';}
 $rows=array_values(array_filter($r['rows'],fn($x)=>$source==='all'||$x['source']===$source));
 $page=max(1,(int)($_GET['p']??1));$pages=max(1,(int)ceil(count($rows)/50));$page=min($page,$pages);
-paper_open(['title'=>'진입 확인 → 결과','page'=>'journey','account'=>$id,'mode'=>'forward']);
+paper_open(['title'=>'진입 확인 → 결과','page'=>'journey','account'=>$id,'mode'=>'forward','profile'=>$profile]);
 ?>
 <form class="paper-filter"><?php paper_account_field($id); ?><label>수동 프로필 <select name="profile"><?php foreach(['account1','custom','isa'] as $v): ?><option value="<?= paper_esc($v) ?>" <?= $v===$profile?'selected':'' ?>><?= paper_esc(['account1'=>'기본 설정','custom'=>'사용자 설정','isa'=>'ISA 설정'][$v]) ?></option><?php endforeach ?></select></label><label>기록 <select name="source"><?php foreach(['all'=>'전체','manual_scan'=>'수동 스캔','completed_audit'=>'완료봉 감사 기록'] as $v=>$label): ?><option value="<?= paper_esc($v) ?>" <?= $v===$source?'selected':'' ?>><?= paper_esc($label) ?></option><?php endforeach ?></select></label><button>조회</button></form>
 <p class="paper-lede">진입 확인 당시 계획과 기존 후속 모의 체결을 연결합니다. 실제 주문·계좌 체결 내역은 <a href="paper_trades.php?account=<?= paper_esc($id) ?>&amp;mode=forward">모의 계좌 거래</a>에서 확인하세요.</p>

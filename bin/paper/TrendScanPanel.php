@@ -69,11 +69,18 @@ function trend_scan_panel(array $report, string $query): void
           <th scope="col">손익비<br>비용 전</th><th scope="col">추세 / 분석 기준</th></tr></thead>
         <tbody>
         <?php foreach ($rows as $pick): ?>
-          <?php $row = $pick['row']; ?>
+          <?php
+            $row = $pick['row'];
+            $status = $pick['confirmed'] ? '패턴 확인 · 지정가 검토' : match ($row['entry_status'] ?? '') {
+                'rejected_rr' => '반등 확인 · 손익비 부족',
+                'await_confirmation' => '반등 확인 대기',
+                default => '관찰 · 진입 확인 대기',
+            };
+          ?>
           <tr>
             <th scope="row"><a href="?<?= $h($query . '&symbol=' . rawurlencode((string) ($row['yahoo'] ?? ''))) ?>"><?= $h($row['name'] ?? $row['yahoo'] ?? '—') ?></a>
               <br><small><?= $h($row['yahoo'] ?? '') ?> · <?= $h($row['amount_rank'] ?? '—') ?>위</small></th>
-            <td><strong><?= $h($pick['confirmed'] ? '패턴 확인 · 지정가 검토' : '관찰 · 진입 확인 대기') ?></strong><br>
+            <td><strong><?= $h($status) ?></strong><br>
               <small><?= $h($row['entry_view']['note'] ?? '') ?></small></td>
             <td class="mono"><?= $h($num($row['price'])) ?></td>
             <td class="mono"><?= $h($num($pick['low'])) ?><?= $pick['low'] == $pick['high'] ? '' : ' ~ ' . $h($num($pick['high'])) ?></td>

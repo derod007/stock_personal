@@ -29,15 +29,26 @@ function trend_scan_rows(array $rows): array
         if (!($stop < $low && $low <= $high && $high < $target && $stop < $price && $price < $target)) {
             continue;
         }
+        $reviewPrice = min($high, max($low, $price));
+        $reviewRisk = $reviewPrice - $stop;
         $picks[] = [
             'row' => $row, 'confirmed' => $confirmed, 'low' => $low, 'high' => $high,
             'stop' => $stop, 'target' => $target,
-            'rr_low' => ($target - $high) / ($high - $stop),
-            'rr_high' => ($target - $low) / ($low - $stop),
+            'review_price' => $reviewPrice,
+            'review_rr' => ($target - $reviewPrice) / $reviewRisk,
+            'distance' => abs($price - $reviewPrice) / $price * 100,
+            'review_stop_width' => $reviewRisk / $reviewPrice * 100,
             'stop_width_low' => ($low - $stop) / $low * 100,
             'stop_width_high' => ($high - $stop) / $high * 100,
         ];
     }
+    usort($picks, static fn(array $a, array $b): int =>
+        ($b['confirmed'] <=> $a['confirmed'])
+        ?: (($b['review_rr'] >= 1.5) <=> ($a['review_rr'] >= 1.5))
+        ?: ($a['distance'] <=> $b['distance'])
+        ?: ($a['review_stop_width'] <=> $b['review_stop_width'])
+        ?: (($a['row']['amount_rank'] ?? PHP_INT_MAX) <=> ($b['row']['amount_rank'] ?? PHP_INT_MAX))
+    );
     return $picks;
 }
 
@@ -64,14 +75,22 @@ function trend_scan_panel(array $report, string $query): void
       <p>상승 추세와 유효한 가격 조건을 함께 충족한 종목이 없습니다.</p>
       <?php return; ?>
     <?php endif; ?>
+    <p class="scan__meta">검토 가격은 지정가 계획의 진입가, 또는 관찰 구간에서 조회가와 가장 가까운 가격입니다.
+      각 목록은 손익비 1.5배 이상을 우선하고, 거리가 가까운 순으로 정렬합니다. 거리가 같으면 검토 가격 기준 손절폭이 좁은 종목이 먼저입니다.</p>
     <div class="scan-table-wrap" role="region" tabindex="0" aria-label="상승추세 종목 가격 계획">
       <table class="scan-table">
         <thead><tr><th scope="col">종목 / 거래대금 순위</th><th scope="col">상태</th><th scope="col">조회가</th>
           <th scope="col">진입가 / 관심 구간</th><th scope="col">손절 기준가</th><th scope="col">익절 목표가</th>
-          <th scope="col">손익비<br>비용 전</th><th scope="col">손절폭<br>진입가 기준</th>
+          <th scope="col">검토 가격<br>조회가와 거리</th><th scope="col">검토 손익비<br>비용 전</th><th scope="col">손절폭<br>진입가 기준</th>
           <th scope="col">추세 / 분석 기준</th></tr></thead>
+        <?php foreach ([true, false] as $isConfirmed): ?>
+          <?php
+            $group = array_filter($rows, static fn(array $pick): bool => $pick['confirmed'] === $isConfirmed);
+            if ($group === []) continue;
+          ?>
         <tbody>
-        <?php foreach ($rows as $pick): ?>
+        <tr><th scope="rowgroup" colspan="10"><?= $isConfirmed ? '지정가 계획' : '관찰 후보' ?></th></tr>
+        <?php foreach ($group as $pick): ?>
           <?php
             $row = $pick['row'];
             $status = $pick['confirmed'] ? '패턴 확인 · 지정가 검토' : match ($row['entry_status'] ?? '') {
@@ -89,13 +108,15 @@ function trend_scan_panel(array $report, string $query): void
             <td class="mono"><?= $h($num($pick['low'])) ?><?= $pick['low'] == $pick['high'] ? '' : ' ~ ' . $h($num($pick['high'])) ?></td>
             <td class="mono"><?= $h($num($pick['stop'])) ?></td>
             <td class="mono"><?= $h($num($pick['target'])) ?></td>
-            <td class="mono"><?= $h($num($pick['rr_low'])) ?><?= $pick['low'] == $pick['high'] ? '' : ' ~ ' . $h($num($pick['rr_high'])) ?></td>
+            <td class="mono"><?= $h($num($pick['review_price'])) ?><br><small><?= sprintf('%.2F%%', $pick['distance']) ?></small></td>
+            <td class="mono"><?= $h($num($pick['review_rr'])) ?>배</td>
             <td class="mono"><?= sprintf('%.1F%%', $pick['stop_width_low']) ?><?= $pick['low'] == $pick['high'] ? '' : sprintf(' ~ %.1F%%', $pick['stop_width_high']) ?></td>
             <td><?= $h($row['trend_context']['label'] ?? '일봉 상승') ?><br>
               <small><?= $h($row['analysis_note'] ?? '') ?></small></td>
           </tr>
         <?php endforeach; ?>
         </tbody>
+        <?php endforeach; ?>
       </table>
     </div>
     <p class="scan__meta">관찰 가격은 눌림 시나리오입니다. 지정가 계획도 시세 확인과 체결 여부에 따라 달라집니다.</p>

@@ -24,7 +24,8 @@ class Rollout(unittest.TestCase):
                 if script=='paper_account_preflight.php':
                     return SimpleNamespace(stdout=json.dumps({'status':'new_account','account':'paper-kr-recovery-v2'}))
                 if script=='paper_scan_universe.php':
-                    return SimpleNamespace(stdout=json.dumps({'ok':True,'symbols':{'005930.KS':'fixture'}}))
+                    self.assertIn('--trend-research', cmd)
+                    return SimpleNamespace(stdout=json.dumps({'ok':True,'symbols':{'005930.KS':'fixture'},'trend_research':{'status':'saved'}}))
                 if script=='paper_account.php':
                     self.assertIn('--mode=forward',cmd)
                     return SimpleNamespace(stdout=json.dumps({'account':'paper-kr-recovery-v2','mode':'forward','halted':False}))
@@ -34,10 +35,12 @@ class Rollout(unittest.TestCase):
                 return SimpleNamespace(stdout='{"status":"saved"}')
             self.assertEqual(daily.update(config,state,runner),0)
             self.assertEqual(calls[:5],['paper_account_preflight.php','paper_scan_universe.php','fetch_comparison_data.py','paper_patch_naver_daily.php','paper_account.php'])
-            self.assertEqual(calls[-1],'type1_track.php')
+            self.assertEqual(calls[-2:],['type1_track.php','trend_track.php'])
             self.assertEqual(old.read_bytes(),b'preserved halted v1 fixture')
             record=json.loads(next((state/'runs/paper-kr-recovery-v2-forward').glob('*.json')).read_text())
             self.assertEqual(record['status'],'success')
+            self.assertEqual(record['trend_selection']['status'],'saved')
+            self.assertEqual(record['trend_tracking']['status'],'saved')
             self.assertFalse((state/'runs/paper-kr-recovery-v1-forward').exists())
     def test_zero_candidates_still_checks_account(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/TrendResearch.php';
 
 /** Read the interactive scan's presentation fields without changing its signals. */
 function trend_scan_rows(array $rows): array
@@ -54,6 +55,8 @@ function trend_scan_rows(array $rows): array
 
 function trend_scan_panel(array $report, string $query): void
 {
+    require_once __DIR__.'/TrendComparisonPanel.php';
+    trend_comparison_panel(TrendResearch::folder());
     if (empty($report['ok'])) {
         echo '<p role="alert">거래대금 목록을 가져오지 못했습니다. 새로고침으로 다시 조회하세요.</p>';
         return;
@@ -61,6 +64,7 @@ function trend_scan_panel(array $report, string $query): void
     $rows = trend_scan_rows($report['rows'] ?? []);
     $confirmed = count(array_filter($rows, static fn(array $pick): bool => $pick['confirmed']));
     $waiting = count($rows) - $confirmed;
+    $research = TrendResearch::groups($rows)['research'];
     $summary = $report['summary'] ?? [];
     $h = 'paper_esc';
     $num = 'paper_number';
@@ -71,6 +75,8 @@ function trend_scan_panel(array $report, string $query): void
     <p>완료 일봉의 종가가 20일선 위이고 20일선이 5거래일 전보다 0.2% 넘게 상승한 종목을 찾습니다.
       주봉 하락은 제외합니다. 가격은 기존 스캔의 눌림 구간 또는 확인된 지정가 계획을 사용합니다.</p>
     <p><strong>지정가 계획 <?= $confirmed ?>개 · 관찰 후보 <?= $waiting ?>개</strong></p>
+    <p class="scan__meta"><strong>연구 후보 <?= count($research) ?>개</strong> · 관찰 후보 중 검토 가격 기준 손절폭 3~8%, 거리 0% 초과~3% 이하입니다.
+      기존 순서를 유지하며 이미 구간 안에 있는 종목은 제외합니다. 마감 비교는 거래대금 상위 100개 기준입니다.</p>
     <?php if ($rows === []): ?>
       <p>상승 추세와 유효한 가격 조건을 함께 충족한 종목이 없습니다.</p>
       <?php return; ?>
@@ -83,13 +89,13 @@ function trend_scan_panel(array $report, string $query): void
           <th scope="col">진입가 / 관심 구간</th><th scope="col">손절 기준가</th><th scope="col">익절 목표가</th>
           <th scope="col">검토 가격<br>조회가와 거리</th><th scope="col">검토 손익비<br>비용 전</th><th scope="col">손절폭<br>진입가 기준</th>
           <th scope="col">추세 / 분석 기준</th></tr></thead>
-        <?php foreach ([true, false] as $isConfirmed): ?>
+        <?php foreach (['지정가 계획'=>true, '연구 후보'=>null, '관찰 후보'=>false] as $title=>$isConfirmed): ?>
           <?php
-            $group = array_filter($rows, static fn(array $pick): bool => $pick['confirmed'] === $isConfirmed);
+            $group = $isConfirmed === null ? $research : array_filter($rows, static fn(array $pick): bool => $pick['confirmed'] === $isConfirmed);
             if ($group === []) continue;
           ?>
         <tbody>
-        <tr><th scope="rowgroup" colspan="10"><?= $isConfirmed ? '지정가 계획' : '관찰 후보' ?></th></tr>
+        <tr><th scope="rowgroup" colspan="10"><?= $title ?></th></tr>
         <?php foreach ($group as $pick): ?>
           <?php
             $row = $pick['row'];
@@ -110,7 +116,7 @@ function trend_scan_panel(array $report, string $query): void
             <td class="mono"><?= $h($num($pick['target'])) ?></td>
             <td class="mono"><?= $h($num($pick['review_price'])) ?><br><small><?= sprintf('%.2F%%', $pick['distance']) ?></small></td>
             <td class="mono"><?= $h($num($pick['review_rr'])) ?>배</td>
-            <td class="mono"><?= sprintf('%.1F%%', $pick['stop_width_low']) ?><?= $pick['low'] == $pick['high'] ? '' : sprintf(' ~ %.1F%%', $pick['stop_width_high']) ?></td>
+            <td class="mono"><?= sprintf('%.1F%%', $pick['stop_width_low']) ?><?= $pick['low'] == $pick['high'] ? '' : sprintf(' ~ %.1F%%', $pick['stop_width_high']) ?><?php if ($isConfirmed === null): ?><br><small>검토 기준 <?= sprintf('%.2F%%', $pick['review_stop_width']) ?></small><?php endif; ?></td>
             <td><?= $h($row['trend_context']['label'] ?? '일봉 상승') ?><br>
               <small><?= $h($row['analysis_note'] ?? '') ?></small></td>
           </tr>

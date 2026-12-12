@@ -36,5 +36,7 @@ jobs:
           php tests/midnight_daily.php
           php tests/intraday.php
           php tests/scan_entry_view.php
+          php tests/trend_research.php
+          php -l bin/trend_track.php
           php tests/current_quote.php
           php tests/rr_scan.php

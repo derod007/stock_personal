@@ -11,6 +11,8 @@ jobs:
           php tests/ui_readability.php
           php tests/noramu_review.php
           python3 -m unittest tests.test_noramu_abcd_report
+          php tests/noramu_oversold.php
+          python3 -m unittest tests.test_noramu_oversold
           php tests/ui_preview.php > /tmp/ui-preview.html
           php -S 127.0.0.1:8099 > /tmp/ui-server.log 2>&1 &
       - run: npm install --prefix "$RUNNER_TEMP/ui-check" playwright@1.58.2

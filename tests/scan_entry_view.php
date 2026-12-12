@@ -65,6 +65,14 @@ ob_start();
 trend_scan_panel(['ok'=>true,'rows'=>$trendRows], 'profile=account1');
 $html = ob_get_clean();
 sv(str_contains($html,'지정가 계획 1개 · 관찰 후보 1개') && str_contains($html,'&lt;&amp;&gt;') && !str_contains($html,'<&>'), 'trend scan HTML shows both states and escapes names');
+foreach (['rejected_rr'=>'반등 확인 · 손익비 부족', 'await_confirmation'=>'반등 확인 대기'] as $status=>$label) {
+    $observations = ScanEntryView::rows([$make($near, ['entry_status'=>$status])]);
+    ob_start();
+    trend_scan_panel(['ok'=>true, 'rows'=>$observations], '');
+    $observationHtml = ob_get_clean();
+    sv(str_contains($observationHtml, '<strong>'.$label.'</strong>')
+        && str_contains($observationHtml, '지정가 계획 0개 · 관찰 후보 1개'), 'trend scan distinguishes '.$status.' without promoting the candidate');
+}
 ob_start();
 trend_scan_panel(['ok'=>false], '');
 $failure = ob_get_clean();

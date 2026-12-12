@@ -65,6 +65,8 @@ ob_start();
 trend_scan_panel(['ok'=>true,'rows'=>$trendRows], 'profile=account1');
 $html = ob_get_clean();
 sv(str_contains($html,'지정가 계획 1개 · 관찰 후보 1개') && str_contains($html,'&lt;&amp;&gt;') && !str_contains($html,'<&>'), 'trend scan HTML shows both states and escapes names');
+sv(str_contains($html, '<td class="mono">16.6%</td>') && str_contains($html, '<td class="mono">10.6% ~ 15.2%</td>'),
+    'trend scan stop width uses the confirmed entry and both ends of the observation band');
 foreach (['rejected_rr'=>'반등 확인 · 손익비 부족', 'await_confirmation'=>'반등 확인 대기'] as $status=>$label) {
     $observations = ScanEntryView::rows([$make($near, ['entry_status'=>$status])]);
     ob_start();

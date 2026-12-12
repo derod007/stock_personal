@@ -39,6 +39,7 @@ def update(config_path, state_dir, runner=subprocess.run):
     env = dict(os.environ, PAPER_STATE_DIR=str(state_dir))
     eval_symbols = dict(config.get("symbols") or {})
     universe = config.get("universe")
+    trend_study = universe == "kr_amount_scan" and account == "paper-kr-recovery-v2"
     try:
         if config.get("require_account_preflight"):
             record["stage"] = "account_preflight"
@@ -57,7 +58,8 @@ def update(config_path, state_dir, runner=subprocess.run):
                 save_record(log, record)
                 limit = int(config.get("scan_limit") or 100)
                 scan = runner(["php", str(ROOT / "bin/paper_scan_universe.php"),
-                               "--config=" + str(config_path), "--limit=" + str(limit)],
+                               "--config=" + str(config_path), "--limit=" + str(limit)]
+                              + (["--trend-research"] if trend_study else []),
                               cwd=ROOT, env=env, check=True, timeout=2400,
                               capture_output=True, text=True, encoding="utf-8", errors="replace")
                 payload = json.loads(scan.stdout)
@@ -70,6 +72,8 @@ def update(config_path, state_dir, runner=subprocess.run):
                     raise ValueError("Invalid scan symbols")
                 record["scan"] = {"summary": payload.get("summary"), "held": payload.get("held"),
                                   "candidates": payload.get("candidates"), "rr_audit": payload.get("rr_audit")}
+                if trend_study:
+                    record["trend_selection"] = payload.get("trend_research")
                 save_record(log, record)
                 if eval_symbols == {}:
                     record["status"] = "success"
@@ -213,6 +217,14 @@ def update(config_path, state_dir, runner=subprocess.run):
                 record["type1_tracking"].update(status="failed", error_type=type(exc).__name__)
                 print("Type1 tracking failed: " + type(exc).__name__, file=sys.stderr)
             record["type1_tracking"]["finished_at"] = int(time.time())
+        if trend_study:
+            try:
+                tracking = runner(["php", str(ROOT / "bin/trend_track.php")], cwd=ROOT, env=env,
+                                  check=True, timeout=900, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace")
+                record["trend_tracking"] = json.loads(tracking.stdout)
+            except Exception as exc:
+                record["trend_tracking"] = {"status": "failed", "error_type": type(exc).__name__}
         record["finished_at"] = int(time.time())
         save_record(log, record)
 

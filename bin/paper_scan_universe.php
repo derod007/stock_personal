@@ -13,7 +13,7 @@ use ChartEntryLab\PaperScanUniverse;
 use ChartEntryLab\ProposalService;
 use ChartEntryLab\YahooChartClient;
 
-$o = getopt('', ['config:', 'limit:', 'cache']);
+$o = getopt('', ['config:', 'limit:', 'cache', 'trend-research']);
 if (empty($o['config'])) {
     throw new InvalidArgumentException('--config required');
 }
@@ -79,6 +79,20 @@ try {
     $audit['error'] = $e->getMessage();
     fwrite(STDERR, 'RR audit failed: ' . $e->getMessage() . PHP_EOL);
 }
+$study = null;
+if (isset($o['trend-research']) && !$useCache && $limit === 100) {
+    try {
+        require_once __DIR__.'/paper/TrendScanPanel.php';
+        require_once __DIR__.'/paper/TrendStore.php';
+        $now = new DateTimeImmutable('now', new DateTimeZone('Asia/Seoul'));
+        if ($config['id'] === TrendResearch::ACCOUNT && $now->format('H:i') >= '15:30') {
+            $study = TrendStore::register(TrendResearch::folder(),
+                TrendResearch::selection($report, $auditRecords, $now->format('Y-m-d')));
+        }
+    } catch (Throwable $e) {
+        $study = ['status'=>'failed', 'reason'=>$e->getMessage()];
+    }
+}
 $path = $directory . '/' . $config['id'] . '-forward.json';
 $held = [];
 $heldSectors = [];
@@ -105,4 +119,5 @@ echo json_encode([
     'fetched_at' => $report['fetched_at'] ?? null,
     'limit' => $limit,
     'rr_audit' => $audit,
+    'trend_research' => $study,
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . PHP_EOL;

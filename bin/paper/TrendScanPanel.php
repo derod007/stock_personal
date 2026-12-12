@@ -34,6 +34,8 @@ function trend_scan_rows(array $rows): array
             'stop' => $stop, 'target' => $target,
             'rr_low' => ($target - $high) / ($high - $stop),
             'rr_high' => ($target - $low) / ($low - $stop),
+            'stop_width_low' => ($low - $stop) / $low * 100,
+            'stop_width_high' => ($high - $stop) / $high * 100,
         ];
     }
     return $picks;
@@ -66,7 +68,8 @@ function trend_scan_panel(array $report, string $query): void
       <table class="scan-table">
         <thead><tr><th scope="col">종목 / 거래대금 순위</th><th scope="col">상태</th><th scope="col">조회가</th>
           <th scope="col">진입가 / 관심 구간</th><th scope="col">손절 기준가</th><th scope="col">익절 목표가</th>
-          <th scope="col">손익비<br>비용 전</th><th scope="col">추세 / 분석 기준</th></tr></thead>
+          <th scope="col">손익비<br>비용 전</th><th scope="col">손절폭<br>진입가 기준</th>
+          <th scope="col">추세 / 분석 기준</th></tr></thead>
         <tbody>
         <?php foreach ($rows as $pick): ?>
           <?php
@@ -87,6 +90,7 @@ function trend_scan_panel(array $report, string $query): void
             <td class="mono"><?= $h($num($pick['stop'])) ?></td>
             <td class="mono"><?= $h($num($pick['target'])) ?></td>
             <td class="mono"><?= $h($num($pick['rr_low'])) ?><?= $pick['low'] == $pick['high'] ? '' : ' ~ ' . $h($num($pick['rr_high'])) ?></td>
+            <td class="mono"><?= sprintf('%.1F%%', $pick['stop_width_low']) ?><?= $pick['low'] == $pick['high'] ? '' : sprintf(' ~ %.1F%%', $pick['stop_width_high']) ?></td>
             <td><?= $h($row['trend_context']['label'] ?? '일봉 상승') ?><br>
               <small><?= $h($row['analysis_note'] ?? '') ?></small></td>
           </tr>

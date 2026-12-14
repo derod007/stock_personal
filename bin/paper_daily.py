@@ -40,6 +40,7 @@ def update(config_path, state_dir, runner=subprocess.run):
     eval_symbols = dict(config.get("symbols") or {})
     universe = config.get("universe")
     trend_study = universe == "kr_amount_scan" and account == "paper-kr-recovery-v2"
+    pair_input = None
     try:
         if config.get("require_account_preflight"):
             record["stage"] = "account_preflight"
@@ -74,6 +75,10 @@ def update(config_path, state_dir, runner=subprocess.run):
                                   "candidates": payload.get("candidates"), "rr_audit": payload.get("rr_audit")}
                 if trend_study:
                     record["trend_selection"] = payload.get("trend_research")
+                    audit = payload.get("rr_audit") or {}
+                    if (isinstance(audit, dict) and audit.get("status") == "saved"
+                            and audit.get("path") and payload.get("pair_sectors")):
+                        pair_input = {"audit": audit["path"], "sectors": payload["pair_sectors"]}
                 save_record(log, record)
                 if eval_symbols == {}:
                     record["status"] = "success"
@@ -225,6 +230,20 @@ def update(config_path, state_dir, runner=subprocess.run):
                 record["trend_tracking"] = json.loads(tracking.stdout)
             except Exception as exc:
                 record["trend_tracking"] = {"status": "failed", "error_type": type(exc).__name__}
+            record["pullback_pair"] = {"status": "skipped", "reason": "no_complete_scan"}
+            if pair_input:
+                try:
+                    pair = runner(["php", str(ROOT / "bin/pullback_pair.php")], cwd=ROOT, env=env,
+                                  check=True, input=json.dumps(pair_input), timeout=600,
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
+                    result = json.loads(pair.stdout)
+                    if result.get("status") not in ("saved", "unchanged", "skipped"):
+                        raise ValueError("Invalid pair result")
+                    record["pullback_pair"] = result
+                except Exception as exc:
+                    record["pullback_pair"] = {"status": "failed", "error_type": type(exc).__name__,
+                                               "detail": (getattr(exc, "stderr", "") or "")[-500:]}
+                    print("Pullback comparison failed: " + str(record["pullback_pair"]), file=sys.stderr)
         record["finished_at"] = int(time.time())
         save_record(log, record)
 

@@ -9,6 +9,33 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('roll_daily',ROOT/'bin/paper_daily.py')
 daily=importlib.util.module_from_spec(spec);spec.loader.exec_module(daily)
 class Rollout(unittest.TestCase):
+    def test_paired_study_runs_after_zero_main_candidates_and_fails_independently(self):
+        for fail in (False, True):
+            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as tmp:
+                state = pathlib.Path(tmp)
+                calls = []
+                sectors = {'005930.KS': 'semi'}
+                def runner(cmd, **kw):
+                    script = pathlib.Path(cmd[1]).name
+                    calls.append(script)
+                    if script == 'paper_account_preflight.php':
+                        return SimpleNamespace(stdout='{"account":"paper-kr-recovery-v2","status":"compatible"}')
+                    if script == 'paper_scan_universe.php':
+                        return SimpleNamespace(stdout=json.dumps({
+                            'ok': True, 'symbols': {}, 'pair_sectors': sectors,
+                            'rr_audit': {'status':'saved', 'path':'fixture.json'}}))
+                    if script == 'pullback_pair.php':
+                        self.assertEqual(json.loads(kw['input']), {'audit':'fixture.json','sectors':sectors})
+                        if fail:
+                            raise subprocess.CalledProcessError(1,cmd,stderr='missing close')
+                    return SimpleNamespace(stdout='{"status":"saved"}')
+                self.assertEqual(daily.update(ROOT/'config/paper-kr-recovery-v2.json', state, runner), 0)
+                self.assertNotIn('paper_account.php',calls)
+                self.assertEqual(calls[-3:],['type1_track.php','trend_track.php','pullback_pair.php'])
+                record = json.loads(next((state/'runs/paper-kr-recovery-v2-forward').glob('*.json')).read_text())
+                self.assertEqual(record['status'], 'success')
+                self.assertEqual(record['pullback_pair']['status'],'failed' if fail else 'saved')
+
     def test_v2_routes_first_run_and_observers_without_reusing_v1(self):
         with tempfile.TemporaryDirectory() as tmp:
             state=pathlib.Path(tmp);calls=[]

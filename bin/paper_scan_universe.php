@@ -120,4 +120,5 @@ echo json_encode([
     'limit' => $limit,
     'rr_audit' => $audit,
     'trend_research' => $study,
+    'pair_sectors' => isset($o['trend-research']) ? array_column($report['rows'], 'sector_bucket', 'yahoo') : null,
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . PHP_EOL;

@@ -324,6 +324,7 @@ function paper_open(array $opts): void
         'changes' => 'paper_changes.php',
         'weekly' => 'paper_weekly.php',
         'compare' => 'paper_compare.php',
+        'pullback_pair' => 'paper_pullback_pair.php',
         'revisions' => 'paper_revisions.php',
         'entry' => 'paper_entry.php',
         'rr' => 'paper_rr.php',
@@ -334,6 +335,9 @@ function paper_open(array $opts): void
     if ($page === 'compare') {
         $usHref = 'paper_compare.php?experiment=us-identity&mode=' . rawurlencode($mode);
         $krHref = 'paper_compare.php?experiment=kr-identity&mode=' . rawurlencode($mode);
+    } elseif ($page === 'pullback_pair') {
+        $usHref = 'paper.php?account=paper-us&mode=forward';
+        $krHref = 'paper_pullback_pair.php';
     } elseif ($page === 'top100_trades') {
         $q = 'account=paper-kr-recovery-v1&mode=replay';
         $usHref = 'paper.php?account=paper-us&mode=replay';
@@ -384,6 +388,9 @@ function paper_open(array $opts): void
         <?php foreach ($items as $key=>$label): $href=$key==='top100_trades'?'paper_top100_trades.php':($scripts[$key].'?'.($key==='compare'?'experiment='.rawurlencode($isKr?'kr-identity':'us-identity').'&mode='.rawurlencode($mode):$q)); ?>
         <a class="tabs__link<?= $on($key) ?>" href="<?= paper_esc($href) ?>"<?= $now($key) ?>><?= paper_esc($label) ?></a>
         <?php endforeach ?>
+        <?php if ($group==='분석·연구' && $isKr): ?>
+          <a class="tabs__link<?= $on('pullback_pair') ?>" href="paper_pullback_pair.php"<?= $now('pullback_pair') ?>>눌림 조건 비교</a>
+        <?php endif ?>
       </div></div>
       <?php endforeach ?>
     </nav>

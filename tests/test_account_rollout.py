@@ -1,5 +1,7 @@
+import datetime
 import importlib.util
 import json
+import os
 import pathlib
 import subprocess
 import tempfile
@@ -9,6 +11,28 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('roll_daily',ROOT/'bin/paper_daily.py')
 daily=importlib.util.module_from_spec(spec);spec.loader.exec_module(daily)
 class Rollout(unittest.TestCase):
+    def test_pair_cli_passes_source_to_close_validation(self):
+        # Exercise the real CLI even before today's market close, without live prices.
+        with tempfile.TemporaryDirectory() as tmp:
+            state = pathlib.Path(tmp)
+            env = dict(os.environ, PAPER_STATE_DIR=tmp)
+            cmd = ['php', str(ROOT/'bin/pullback_pair.php')]
+            subprocess.run(cmd + ['--init'], env=env, capture_output=True, check=True)
+            journal = state/'pullback-pair-v1/pair.json'
+            before = journal.read_bytes()
+            audit = state/'rr-audit/paper-kr-recovery-v2/20251215-112250-abcdef123456.json'
+            audit.parent.mkdir(parents=True)
+            audit.write_text('{}')
+            calendar = state/'type1-observations'
+            calendar.mkdir()
+            today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
+            (calendar/f'snapshot-{today}.json').write_text('{}')
+            result = subprocess.run(cmd, env=env, capture_output=True, text=True,
+                                    input=json.dumps({'audit': str(audit), 'sectors': {}}))
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('No matching completed scan and calendar', result.stderr)
+            self.assertEqual(journal.read_bytes(), before)
+
     def test_paired_study_runs_after_zero_main_candidates_and_fails_independently(self):
         for fail in (False, True):
             with self.subTest(fail=fail), tempfile.TemporaryDirectory() as tmp:

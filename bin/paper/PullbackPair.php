@@ -75,8 +75,9 @@ final class PullbackPair
             'held'=>$held,'waiting'=>count($s['active'])-$held,'cash'=>$s['cash']];
     }
 
+    /** @param array{file:string,audit:string,calendar:string} $digest */
     public static function advance(PaperJournal $journal, array $audit, array $sectors, array $snapshot,
-                                   int $now, callable $outside, string $digest): array
+                                   int $now, callable $outside, array $digest): array
     {
         [$cfg,$version] = self::setup();
         $day = gmdate('Y-m-d',$now+32400);

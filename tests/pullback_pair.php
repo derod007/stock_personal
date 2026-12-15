@@ -45,13 +45,18 @@ try {
         $r=['symbol'=>$sym,'name'=>'<script>test</script>','analysis_symbol'=>$sym,'status'=>'evaluated','session'=>$at,
             'bars'=>$raw,'input_hash'=>$bad?'bad':hash('sha256',json_encode($raw,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE))];
         $snap=['day'=>$days[$i],'as_of'=>$at+100,'days'=>array_slice($days,0,$i+1),'prices'=>[]];
-        return PullbackPair::advance($journal,['records'=>[$r],'recorded_at'=>$at+10],[$sym=>'test'],$snap,$at+300,
-            static fn($symbol)=>$missing?[]:$raw,'test');
+        $audit=['records'=>[$r],'recorded_at'=>$at+10];
+        $source=['file'=>'fixture.json','audit'=>hash('sha256',json_encode($audit)),
+            'calendar'=>hash('sha256',json_encode($snap))];
+        PullbackPair::advance($journal,$audit,[$sym=>'test'],$snap,$at+300,
+            static fn($symbol)=>$missing?[]:$raw,$source);
+        return $source;
     };
     $start=$bars[59]['available_at']-1000;
     PullbackPair::initialize($journal,$start);
-    $run(59);
+    $source=$run(59);
     $state=$journal->read()['state'];
+    expectPair($state['days'][$days[59]]['source']===$source,'audit file and both hashes survive journal reload');
     expectPair(!$state['accounts']['baseline']['active'] && isset($state['accounts']['relaxed']['active']['005930.KS']),'only relaxed arm orders');
     expectPair($state['days'][$days[59]]['spread']===0.0,'no same-day fill');
     $hash=hash_file('sha256',$file);

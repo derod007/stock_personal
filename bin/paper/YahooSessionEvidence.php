@@ -9,7 +9,7 @@ final class PaperYahooSessionEvidence
     public static function verify(array $source,array $bars,string $provider,int $now):int
     {
         $symbol=$source['symbol']??'';
-        if(!preg_match('/^[0-9][0-9A-Z]{5}\.(KS|KQ)$/D',$symbol))throw new RuntimeException('Yahoo fallback requires a Korean symbol');
+        if(!preg_match('/^\d{6}\.(KS|KQ)$/',$symbol))throw new RuntimeException('Yahoo fallback requires a Korean symbol');
         if(!hash_equals($source['provider_sha256']??'',hash('sha256',$provider)))throw new RuntimeException('Yahoo provider hash mismatch');
         $at=strtotime($source['fetched_at']??'');
         if(!$at||$at>$now||$now-$at>3600)throw new RuntimeException('Yahoo capture is stale or future');

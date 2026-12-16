@@ -92,7 +92,7 @@ def update(config_path, state_dir, runner=subprocess.run):
             runner([sys.executable, str(ROOT / "bin/fetch_comparison_data.py"), "--years=2",
                     "--symbols=" + ",".join(names), "--out=" + tmp],
                    cwd=ROOT, env=env, check=True, timeout=1800)
-            if any(re.fullmatch(r"[0-9][0-9A-Z]{5}(?:\.(?:KS|KQ))?", str(symbol), re.I) for symbol in names):
+            if any(re.fullmatch(r"\d{6}(?:\.(?:KS|KQ))?", str(symbol), re.I) for symbol in names):
                 record["stage"] = "naver_session"
                 save_record(log, record)
                 patch = runner(["php", str(ROOT / "bin/paper_patch_naver_daily.php"), "--dir=" + tmp],

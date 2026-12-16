@@ -19,7 +19,7 @@ foreach ([
     ['A005930','KR7005930003','005930'],['A18064K','KR718064K016','18064K'],
     ['A0035S0','KR7005930003',null],['','123456789',null],['0035-S0','',null]
 ] as [$symbol,$isin,$want]) checkWatch(KrAmountLeadersClient::shortCode($symbol,$isin)===$want,'short code '.$symbol);
-checkWatch(NaverDailyQuotes::codeOf('0035S0.KQ')==='0035S0','naver');
+checkWatch(NaverDailyQuotes::codeOf('0035S0.KQ')===null,'operational naver remains digit-only');
 checkWatch(SymbolMap::resolveInput('0035S0')==='0035S0.KQ' && SymbolMap::resolveInput('빅웨이브로보틱스')==='0035S0.KQ','chart');
 $legacy=['name'=>'빅웨이브로보틱스','yahoo'=>'350001.KQ'];
 checkWatch(LeaderWatch::symbol($legacy,'2026-12-16')==='0035S0.KQ','legacy');
@@ -99,6 +99,14 @@ try {
     $path=$dir.'/leader-watch-v1/'.$day.'.json';
     $report=LeaderBoard::read($path);
     checkWatch($report['rows'][$symbol]['todayRank']===null && $report['rows'][$symbol]['status']==='돌파 임박','outside top 100');
+    $supplement = LeaderBoard::build($at(3),static function($d) use ($folder,$start,$symbol) {
+        $file=$folder.'/snapshot-'.$d.'.json';
+        if (!is_file($file)) return null;
+        $data=json_decode(file_get_contents($file),true);
+        if ($d===$start) $data['prices'][$symbol][20]['synthetic']=true;
+        return $data;
+    },static fn($s)=>$s===$symbol?$bars:[]);
+    checkWatch($supplement['rows'][$symbol]['supplemented'] && !$supplement['rows'][$symbol]['corrected'],'isolated alphanumeric fetch');
     $hash=hash_file('sha256',$path);
     checkWatch(LeaderBoard::save($folder,$state,$day,$fetch)['status']==='unchanged' && $requests===[$symbol]
         && hash_file('sha256',$path)===$hash,'immutable');

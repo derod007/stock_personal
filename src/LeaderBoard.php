@@ -35,6 +35,13 @@ final class LeaderBoard
     {
         $today = end($days);
         $bases = $extra = $current = $ranks = $issues = $fixed = $missing = [];
+        $lookup = static function (string $sym) use (&$extra,$fetch): array {
+            if (!isset($extra[$sym])) {
+                $extra[$sym] = [];
+                $extra[$sym] = $fetch($sym);
+            }
+            return $extra[$sym];
+        };
         foreach (array_slice($days, -LeaderWatch::LIFE-1) as $date) {
             $snap = $snapshot($date);
             if ($snap === null) {
@@ -56,18 +63,16 @@ final class LeaderBoard
                 if ($date === $today) $ranks[$sym] = $leader['rank'];
                 if ($corrected) $fixed[$sym] ??= ['name'=>$name,'old'=>$leader['yahoo'],'days'=>[]];
                 try {
-                    if ($corrected) {
-                        // A legacy ticker may refer to another company. Never reuse its bars.
-                        if (!isset($extra[$sym])) {
-                            $extra[$sym] = [];
-                            $extra[$sym] = $fetch($sym);
-                        }
-                        $raw = $extra[$sym];
-                    } else {
-                        $raw = $snap['prices'][$sym] ?? [];
+                    // A legacy ticker may refer to another company. Never reuse its bars.
+                    $raw = $corrected ? $lookup($sym) : ($snap['prices'][$sym] ?? []);
+                    $bars = LeaderWatch::candles(array_slice($raw,-60),$sym,$snap['as_of']);
+                    // The account's Naver patch deliberately skips alphanumeric tickers.
+                    $supplemented = !$corrected && !isset($bars[$date]) && !ctype_digit(substr($sym,0,6));
+                    if ($supplemented) {
+                        $raw = $lookup($sym);
+                        $bars = LeaderWatch::candles(array_slice($raw,-60),$sym,$snap['as_of']);
                     }
                     if (!$raw) throw new \UnexpectedValueException('일봉 없음');
-                    $bars = LeaderWatch::candles(array_slice($raw,-60),$sym,$snap['as_of']);
                     if ($corrected && isset($bars[$date])) {
                         $fixed[$sym]['days'][$date] = ['close'=>$bars[$date]['close'],'rank'=>$leader['rank'],
                             'source'=>$bars[$date]['ohlcv_source'] ?? 'yahoo_daily'];
@@ -76,7 +81,7 @@ final class LeaderBoard
                     $anchor = LeaderWatch::measure($bars,$calendar);
                     if ($corrected) $fixed[$sym]['days'][$date] += $anchor;
                     if ($anchor['qualified']) $bases[$sym] = $anchor + ['symbol'=>$sym,'name'=>$name,
-                        'date'=>$date,'rank'=>$leader['rank'],'corrected'=>$corrected];
+                        'date'=>$date,'rank'=>$leader['rank'],'corrected'=>$corrected,'supplemented'=>$supplemented];
                 } catch (\Throwable $e) {
                     $issues[] = [$date,$sym,$name,$e instanceof \UnexpectedValueException ? $e->getMessage() : '일봉 확인 실패'];
                 }
@@ -99,9 +104,13 @@ final class LeaderBoard
         foreach ($bases as $sym=>$base) {
             try {
                 $bars = $current[$sym] ?? null;
-                $from = '마감 저장본';
+                $from = $base['supplemented'] ? '기준봉 별도 조회' : '마감 저장본';
                 if ($bars === null) {
-                    $bars = LeaderWatch::candles($extra[$sym] ?? $fetch($sym),$sym,$asOf);
+                    $bars = LeaderWatch::candles($lookup($sym),$sym,$asOf);
+                    $from = '별도 조회';
+                }
+                if (!isset($bars[$today]) && !ctype_digit(substr($sym,0,6))) {
+                    $bars = LeaderWatch::candles($lookup($sym),$sym,$asOf);
                     $from = '별도 조회';
                 }
                 $rows[$sym] = LeaderWatch::assess($base,$bars,$days) + [

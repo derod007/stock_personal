@@ -50,6 +50,8 @@ final class SymbolMap
 
     /** @var array<string, string> 한글/별칭 → 내부 심볼 */
     private const ALIASES = [
+        '빅웨이브로보틱스' => '0035S0.KQ',
+        '0035s0' => '0035S0.KQ',
         '마이크론' => 'MU',
         'mu' => 'MU',
         '시게이트' => 'STX',

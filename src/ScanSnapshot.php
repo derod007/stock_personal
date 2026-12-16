@@ -36,8 +36,8 @@ final class ScanSnapshot
             if (!is_array($row)) {
                 continue;
             }
-            $code = preg_replace('/\D+/', '', (string) ($row['code'] ?? $row['yahoo'] ?? '')) ?? '';
-            if (strlen($code) !== 6) {
+            $code = preg_replace('/\.(KS|KQ)$/D', '', strtoupper((string) ($row['code'] ?? $row['yahoo'] ?? '')));
+            if (!preg_match('/^[0-9][0-9A-Z]{5}$/D', $code)) {
                 continue;
             }
             $selected = self::comparisonPrice($row);
@@ -88,8 +88,8 @@ final class ScanSnapshot
 
         $byCode = [];
         foreach ($todayRows as $row) {
-            $code = preg_replace('/\D+/', '', (string) ($row['code'] ?? $row['yahoo'] ?? '')) ?? '';
-            if (strlen($code) === 6) {
+            $code = preg_replace('/\.(KS|KQ)$/D', '', strtoupper((string) ($row['code'] ?? $row['yahoo'] ?? '')));
+            if (preg_match('/^[0-9][0-9A-Z]{5}$/D', $code)) {
                 $byCode[$code] = $row;
             }
         }

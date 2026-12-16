@@ -678,6 +678,7 @@ final class SwingResearch
             . '<link rel="stylesheet" href="assets/app.css"><link rel="stylesheet" href="assets/readability.css">'
             . '</head><body><nav class="tabs" aria-label="화면"><a class="tabs__link" href="index.php">차트</a>'
             . '<a class="tabs__link" href="type1_scan.php">거래대금 스캔(유형1)</a>'
+            . '<a class="tabs__link" href="leader_watch.php">주도주 돌파</a>'
             . '<a class="tabs__link is-active" href="swing_research.php" aria-current="page">스윙 연구</a>'
             . '<a class="tabs__link" href="paper.php">모의 계좌</a></nav>'
             . '<h1>스윙 연구</h1><p>연구 단계입니다. 돌파 뒤 재시험과 지지 확인만 진단합니다. 신호 당시 손익비는 확인일까지 알려진 자료만 사용하고, 손익비가 1 이하이면 대기합니다. 확인 이후의 지지 이탈과 새 저항은 현재 상태에만 표시합니다. 추천 점수나 자동 주문이 아닙니다.</p>'

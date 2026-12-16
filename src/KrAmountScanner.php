@@ -63,9 +63,9 @@ final class KrAmountScanner
             throw new \InvalidArgumentException('지원하지 않는 스캔 시장: ' . $market);
         }
         $profileId = $this->service->profile()->id;
-        // v20: independent recovery pattern; old cached decisions cannot stand in for new rules.
+        // v21 keeps letters in Korean short codes.
         $cacheFile = sprintf(
-            '%s/kr_amount_scan_v20_%s_%s_%d.json',
+            '%s/kr_amount_scan_v21_%s_%s_%d.json',
             $this->cacheDir,
             $market,
             $profileId,
@@ -397,7 +397,7 @@ final class KrAmountScanner
         foreach (is_array($flow['smell_themes'] ?? null) ? $flow['smell_themes'] : [] as $theme) {
             $themeName = (string) ($theme['name'] ?? '');
             foreach (is_array($theme['in_amount_top'] ?? null) ? $theme['in_amount_top'] : [] as $hit) {
-                $code = preg_replace('/\D+/', '', (string) ($hit['code'] ?? '')) ?? '';
+                $code = (string) ($hit['code'] ?? '');
                 if (strlen($code) === 6) {
                     $codes[$code] = $themeName;
                 }
@@ -405,7 +405,7 @@ final class KrAmountScanner
         }
 
         foreach ($rows as &$row) {
-            $code = preg_replace('/\D+/', '', (string) ($row['code'] ?? $row['yahoo'] ?? '')) ?? '';
+            $code = (string) ($row['code'] ?? explode('.', $row['yahoo'] ?? '')[0]);
             $row['lagging_theme'] = $code !== '' && isset($codes[$code]);
             $row['lagging_theme_name'] = $codes[$code] ?? null;
         }

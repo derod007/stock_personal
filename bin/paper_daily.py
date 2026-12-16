@@ -244,6 +244,18 @@ def update(config_path, state_dir, runner=subprocess.run):
                     record["pullback_pair"] = {"status": "failed", "error_type": type(exc).__name__,
                                                "detail": (getattr(exc, "stderr", "") or "")[-500:]}
                     print("Pullback comparison failed: " + str(record["pullback_pair"]), file=sys.stderr)
+            # Independent watch list. It may only read a completed Type1 snapshot.
+            try:
+                watch = runner(["php", str(ROOT / "bin/leader_watch.php")], cwd=ROOT, env=env,
+                               check=True, timeout=900, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+                result = json.loads(watch.stdout)
+                if result.get("status") not in ("saved", "unchanged", "skipped"):
+                    raise ValueError("Invalid watch result")
+                record["leader_watch"] = result
+            except Exception as exc:
+                record["leader_watch"] = {"status": "failed", "error_type": type(exc).__name__,
+                                          "detail": (getattr(exc, "stderr", "") or "")[-500:]}
         record["finished_at"] = int(time.time())
         save_record(log, record)
 

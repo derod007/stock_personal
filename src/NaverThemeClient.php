@@ -106,7 +106,7 @@ final class NaverThemeClient
                 $counts = array_map('intval', $cm[1]);
             }
             $leaders = [];
-            if (preg_match_all('/item\/main\.naver\?code=(\d{6})"[^>]*>([^<]+)</u', $chunk, $lm, PREG_SET_ORDER)) {
+            if (preg_match_all('/item\/main\.naver\?code=([0-9][0-9A-Z]{5})"[^>]*>([^<]+)</u', $chunk, $lm, PREG_SET_ORDER)) {
                 foreach ($lm as $hit) {
                     $leaders[] = [
                         'code' => $hit[1],

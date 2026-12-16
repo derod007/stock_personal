@@ -460,6 +460,7 @@ if ($marketLabel === '' && is_array($result) && !empty($result['symbol'])) {
           >거래대금 스캔(코스피)</a>
           <a class="tabs__link" href="type1_scan.php">거래대금 스캔(유형1)</a>
           <a class="tabs__link<?= $trendScan ? ' is-active' : '' ?>" href="?<?= h($qsProfile) ?>&amp;scan=kr_trend&amp;limit=30"<?= $trendScan ? ' aria-current="page"' : '' ?>>상승추세 스캔</a>
+          <a class="tabs__link" href="leader_watch.php">주도주 돌파</a>
           <a class="tabs__link" href="swing_research.php">스윙 연구</a>
         <?php endif; ?>
         <a class="tabs__link" href="paper.php?account=<?= PAPER_KR_FORWARD ?>&amp;mode=forward">모의 계좌</a>

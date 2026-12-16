@@ -64,7 +64,7 @@ final class NaverHistoricalClose
     /** Pure merge; never changes a valid candle or guesses missing prices. */
     public static function merge(array $rows, array $quotes, string $symbol, int $fetchedAt, int $asOf, string $hash): array
     {
-        if (!preg_match('/^\d{6}\.(KS|KQ)$/D', $symbol) || $fetchedAt > $asOf || $fetchedAt <= 0
+        if (!preg_match('/^[0-9][0-9A-Z]{5}\.(KS|KQ)$/D', $symbol) || $fetchedAt > $asOf || $fetchedAt <= 0
             || !preg_match('/^[a-f0-9]{64}$/D', $hash)) return $rows;
         $days = array_map(fn($r) => self::day($r), $rows);
         $counts = array_count_values($days);
@@ -104,7 +104,7 @@ final class NaverHistoricalClose
 
     public function repair(array $rows, string $symbol, string $interval, int $now): array
     {
-        if ($interval !== '1d' || !preg_match('/^(\d{6})\.(KS|KQ)$/D', $symbol, $m)
+        if ($interval !== '1d' || !preg_match('/^([0-9][0-9A-Z]{5})\.(KS|KQ)$/D', $symbol, $m)
             || !array_filter($rows, fn($r) => self::candidate($r, $symbol, $now))) return $rows;
         try {
             [$quotes, $at, $hash] = $this->evidence($m[1], $now);

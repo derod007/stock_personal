@@ -48,7 +48,7 @@ final class KrAmountLeadersClient
             throw new \InvalidArgumentException('지원하지 않는 거래대금 시장: ' . $market);
         }
         $cacheFile = sprintf(
-            '%s/kr_amount_leaders_v5_%s_%d.json',
+            '%s/kr_amount_leaders_v6_%s_%d.json',
             $this->cacheDir,
             $market,
             $limit
@@ -161,6 +161,21 @@ final class KrAmountLeadersClient
         return $rows;
     }
 
+    /** A0035S0 and KR70035S0001 both identify 0035S0. Never strip letters or take the ISIN tail. */
+    public static function shortCode(string $symbol, string $standard): ?string
+    {
+        $symbol = strtoupper(trim($symbol));
+        $standard = strtoupper(trim($standard));
+        if ($symbol !== '' && !preg_match('/^A?([0-9][0-9A-Z]{5})$/D', $symbol, $short)) return null;
+        $isin = null;
+        if (preg_match('/^KR7([0-9][0-9A-Z]{5})[0-9]{3}$/D', $standard, $m)
+            || preg_match('/^A?([0-9][0-9A-Z]{5})$/D', $standard, $m)) {
+            $isin = $m[1];
+        }
+        if (isset($short[1]) && $isin !== null && $isin !== $short[1]) return null;
+        return $short[1] ?? $isin;
+    }
+
     /** 거래대금 순위에 넣지 않는 상품. 보통주·우선주·리츠 이름은 통과한다. */
     public static function excludedFromAmountRank(string $name): bool
     {
@@ -196,17 +211,8 @@ final class KrAmountLeadersClient
      */
     private function mapDaumRow(array $item, string $market, string $yahooSuffix): ?array
     {
-        $symbol = (string) ($item['symbolCode'] ?? '');
-        $code = preg_replace('/\D+/', '', $symbol) ?? '';
-        if (strlen($code) !== 6) {
-            $code = preg_replace('/\D+/', '', (string) ($item['code'] ?? '')) ?? '';
-            if (strlen($code) > 6) {
-                $code = substr($code, -6);
-            }
-        }
-        if (strlen($code) !== 6) {
-            return null;
-        }
+        $code = self::shortCode($item['symbolCode'] ?? '', $item['code'] ?? '');
+        if ($code === null) return null;
 
         $amountWon = (float) ($item['accTradePrice'] ?? 0);
         if ($amountWon <= 0) {
@@ -273,7 +279,7 @@ final class KrAmountLeadersClient
 
         $rows = [];
         if (!preg_match_all(
-            '#<tr>\s*<td[^>]*>\s*(\d+)\s*</td>\s*<td[^>]*>\s*<a href="/item/main\.naver\?code=(\d{6})"[^>]*>([^<]+)</a>\s*</td>(.*?)</tr>#su',
+            '#<tr>\s*<td[^>]*>\s*(\d+)\s*</td>\s*<td[^>]*>\s*<a href="/item/main\.naver\?code=([0-9][0-9A-Z]{5})"[^>]*>([^<]+)</a>\s*</td>(.*?)</tr>#su',
             $html,
             $matches,
             PREG_SET_ORDER

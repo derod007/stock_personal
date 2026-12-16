@@ -71,6 +71,11 @@ $five=[['time'=>$t]+$normal,['time'=>$t+300,'close'=>113,'high'=>114]+$normal];
 checkWatch(LeaderWatch::intraday($five,112,$start,$t+599)['hit']===null,'partial bar');
 checkWatch(LeaderWatch::intraday($five,112,$start,$t+600)['hit']==='09:10','five minute close');
 failsWatch(fn()=>LeaderWatch::intraday([$five[1]],112,$start,$t+600),'missing open');
+$five[]=['time'=>$t+600,'volume'=>0]+$normal;
+$partial=LeaderWatch::intraday($five,112,$start,$t+390*60);
+checkWatch($partial['partial'] && $partial['time']==='09:10' && $partial['hit']==='09:10','tail does not erase first hit');
+checkWatch(LeaderWatch::intraday([$five[0]],112,$start,$t+390*60)['partial'],'no full day claim');
+failsWatch(fn()=>LeaderWatch::intraday([$five[0],$five[2]],112,$start,$t+900),'interior gap');
 
 $dir=sys_get_temp_dir().'/leader-'.bin2hex(random_bytes(7));
 $folder=$dir.'/type1-observations';

@@ -104,15 +104,20 @@ final class LeaderWatch
             $byTime[$t] = $b;
         }
         $hit = $latest = null;
+        $partial = false;
+        $lastStamp = max(array_keys($byTime) ?: [0]);
         for ($t=$open; $t+300 <= $end; $t+=300) {
-            if (!isset($byTime[$t])) {
-                if ($t+900 < $end || $t < max(array_keys($byTime) ?: [0])) throw new \RuntimeException('Incomplete');
+            // Yahoo can end with a zero-volume quote at 15:00. It does not
+            // establish a 15:05 close. Keep only the verified prefix.
+            if (!isset($byTime[$t]) || ($t === $lastStamp && $byTime[$t]['volume'] <= 0)) {
+                if ($t < $lastStamp) throw new \RuntimeException('Incomplete');
+                $partial = true;
                 break;
             }
             $latest = $byTime[$t];
             if ($latest['volume']>0 && $latest['close']>$level) $hit ??= gmdate('H:i',$t+300+32400);
         }
         if (!$latest) throw new \RuntimeException('Unavailable');
-        return ['hit'=>$hit,'time'=>gmdate('H:i',$latest['time']+300+32400),'close'=>$latest['close']];
+        return ['hit'=>$hit,'time'=>gmdate('H:i',$latest['time']+300+32400),'close'=>$latest['close'],'partial'=>$partial];
     }
 }

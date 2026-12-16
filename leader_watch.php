@@ -69,7 +69,8 @@ if ($canCheck && is_string($check) && isset($rows[$check]) && $rows[$check]['age
         $bars = $client->fetch($check,'5d','5m',useCache:false);
         $result = LeaderWatch::intraday($bars,$rows[$check]['high'],$today,$now);
         $notice = $today.' '.$rows[$check]['name'].' · '.$result['time'].' 마감 5분봉 '.number_format($result['close']).'원 · '.
-            ($result['hit'] ? '첫 종가 돌파 '.$result['hit'] : '기준봉 고가 돌파 미확인');
+            ($result['hit'] ? '첫 종가 돌파 '.$result['hit'] : '해당 시각까지 돌파 미확인').
+            ($result['partial'] ? ' · 이후 5분봉 미확정' : '');
     } catch (Throwable $e) {
         $notice = $today.' '.$rows[$check]['name'].' · 장 시작 전이거나 완료 5분봉이 부족합니다. 돌파 여부 미확정';
     }

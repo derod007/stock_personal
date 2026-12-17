@@ -13,6 +13,8 @@ jobs:
           php -l leader_watch.php
           php -l bin/leader_watch.php
           php tests/leader_watch.php
+          php -l bin/leader_results_view.php
+          php tests/leader_top500.php
           php -l type1_scan.php
           php -l bin/type1/Classifier.php
           php -l bin/type1/Scanner.php

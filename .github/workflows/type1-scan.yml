@@ -15,6 +15,10 @@ jobs:
           php tests/leader_watch.php
           php -l bin/leader_results_view.php
           php tests/leader_top500.php
+          php -l bin/leader_paper.php
+          php -l bin/leader_paper_view.php
+          php tests/leader_paper.php
+          python3 -m unittest tests.test_leader_minutes
           php -l type1_scan.php
           php -l bin/type1/Classifier.php
           php -l bin/type1/Scanner.php

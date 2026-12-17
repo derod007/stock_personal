@@ -57,11 +57,15 @@ class Rollout(unittest.TestCase):
                     return SimpleNamespace(stdout='{"status":"saved"}')
                 self.assertEqual(daily.update(ROOT/'config/paper-kr-recovery-v2.json', state, runner), 0)
                 self.assertNotIn('paper_account.php',calls)
-                self.assertEqual(calls[-4:],['type1_track.php','trend_track.php','pullback_pair.php','leader_watch.php'])
+                tail=['type1_track.php','trend_track.php','pullback_pair.php','leader_watch.php']
+                if not watch_fail:
+                    tail.append('leader_paper.php')
+                self.assertEqual(calls[-len(tail):],tail)
                 record = json.loads(next((state/'runs/paper-kr-recovery-v2-forward').glob('*.json')).read_text())
                 self.assertEqual(record['status'], 'success')
                 self.assertEqual(record['pullback_pair']['status'],'failed' if fail else 'saved')
                 self.assertEqual(record['leader_watch']['status'],'failed' if watch_fail else 'saved')
+                self.assertEqual(record['leader_paper']['status'],'skipped' if watch_fail else 'saved')
 
     def test_v2_routes_first_run_and_observers_without_reusing_v1(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -89,7 +93,7 @@ class Rollout(unittest.TestCase):
                 return SimpleNamespace(stdout='{"status":"saved"}')
             self.assertEqual(daily.update(config,state,runner),0)
             self.assertEqual(calls[:5],['paper_account_preflight.php','paper_scan_universe.php','fetch_comparison_data.py','paper_patch_naver_daily.php','paper_account.php'])
-            self.assertEqual(calls[-3:],['type1_track.php','trend_track.php','leader_watch.php'])
+            self.assertEqual(calls[-4:],['type1_track.php','trend_track.php','leader_watch.php','leader_paper.php'])
             self.assertEqual(old.read_bytes(),b'preserved halted v1 fixture')
             record=json.loads(next((state/'runs/paper-kr-recovery-v2-forward').glob('*.json')).read_text())
             self.assertEqual(record['status'],'success')

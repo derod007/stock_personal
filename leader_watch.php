@@ -103,6 +103,9 @@ if ($canCheck && is_string($check) && isset($rows[$check]) && $rows[$check]['age
 <?php if (!$legacy): ?>
 <?php if ($report['gap']): ?><p class="note">직전 관찰 저장이 빠졌습니다. 공백을 지나는 진행 중 성과는 미확정입니다.</p><?php endif ?>
 <?php require __DIR__.'/bin/leader_results_view.php'; ?>
+<?php (static function () use ($report,$folder,$day) {
+    require __DIR__.'/bin/leader_paper_view.php';
+})(); ?>
 <?php endif ?>
 <details class="guide"><summary>선정 기준과 5분봉 확인 방법</summary>
 <p>기준봉은 마감 스캔 <?= $limit ?>위 이내에서 시가 대비 종가가 8% 이상 오르고 거래량이 직전 20거래일 평균의 3배 이상인 날입니다. 같은 종목은 가장 최근 기준봉으로 갱신합니다.</p>

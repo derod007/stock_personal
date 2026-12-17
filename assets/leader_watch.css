@@ -55,6 +55,12 @@
 .board .stats td { color: var(--ink); }
 .board .stats th, .board .stats td { padding: 7px 11px; }
 .board .stats td small { display: inline; margin-left: 4px; }
+.board .m15 { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.board .m15 > summary b { color: var(--accent-ink); }
+.board .m15 .summary { margin: 10px 0; }
+.board .m15 .board-table { max-height: 365px; }
+.board .m15 .board-table table { min-width: 520px; }
+.board .m15 td small { display: block; margin-left: 0; }
 .board .stats tbody tr:nth-child(odd) td { border-top-color: var(--border-strong); }
 @media (max-width: 700px) {
   .board header { margin-top: 16px; gap: 12px; }

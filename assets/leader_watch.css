@@ -46,6 +46,16 @@
 .board [data-group=hit] .flag { color: var(--market-up); }
 .board [hidden] { display: none !important; }
 .board #empty { text-align: center; padding: 24px; }
+.board .switch { color: var(--accent-ink); font-size: 13px; }
+.board .bands { margin-bottom: -7px; }
+.board .bands strong { margin-right: 4px; }
+.board .stats > summary { font-weight: 650; color: var(--ink); font-size: 15px; }
+.board .stats summary small { margin-left: 10px; color: var(--muted); font-weight: 400; }
+.board .stats .board-table { padding: 0; margin: 8px 0; }
+.board .stats td { color: var(--ink); }
+.board .stats th, .board .stats td { padding: 7px 11px; }
+.board .stats td small { display: inline; margin-left: 4px; }
+.board .stats tbody tr:nth-child(odd) td { border-top-color: var(--border-strong); }
 @media (max-width: 700px) {
   .board header { margin-top: 16px; gap: 12px; }
   .board .filters input { width: 100%; }

@@ -256,6 +256,18 @@ def update(config_path, state_dir, runner=subprocess.run):
             except Exception as exc:
                 record["leader_watch"] = {"status": "failed", "error_type": type(exc).__name__,
                                           "detail": (getattr(exc, "stderr", "") or "")[-500:]}
+            record["leader_paper"] = {"status": "skipped", "reason": "no_leader_close"}
+            if record["leader_watch"]["status"] in ("saved", "unchanged"):
+                try:
+                    replay = runner(["php", str(ROOT / "bin/leader_paper.php")], cwd=ROOT,
+                                    env=dict(env, LEADER_PYTHON=sys.executable), check=True, timeout=600,
+                                    capture_output=True, text=True, encoding="utf-8", errors="replace")
+                    result = json.loads(replay.stdout)
+                    if result.get("status") not in ("saved", "unchanged", "partial", "skipped"):
+                        raise ValueError("Invalid leader comparison")
+                    record["leader_paper"] = result
+                except Exception as exc:
+                    record["leader_paper"] = {"status": "failed", "error_type": type(exc).__name__}
         record["finished_at"] = int(time.time())
         save_record(log, record)
 

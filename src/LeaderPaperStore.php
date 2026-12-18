@@ -35,6 +35,7 @@ final class LeaderPaperStore
     {
         return ['status'=>$status,'day'=>$r['day'],'provider'=>$r['provider'],'eligible'=>$r['eligible'],
             'cross'=>$r['cross'],'entries'=>count($r['new']),'issues'=>count($r['issues']),
+            'closeWarnings'=>count(array_column($r['rejected']??[],'dailyClose')),
             'pending'=>$r['results']['pending'],'done'=>$r['results']['done'],'unknown'=>$r['results']['unknown']];
     }
 
@@ -74,12 +75,12 @@ final class LeaderPaperStore
             $gap=($last && $last!==$yesterday) || !$prior;
             // Pin valid quotes if the provider only returned part of this batch.
             $cache=$draft['cache']??[];
-            $get=static function(array $symbols) use ($fetch,$day,&$cache,$today) {
+            $get=static function(array $symbols) use ($fetch,$day,&$cache) {
                 $missing=array_values(array_diff($symbols,array_keys($cache)));
                 $reply=$missing?$fetch($day,$missing):['status'=>'ok','bars'=>[]];
                 foreach ($missing as $sym) {
                     $raw=$reply['bars'][$sym]??[];
-                    if (LeaderPaper::verify($raw,$today['market']['bars'][$sym],$day)) $cache[$sym]=$raw;
+                    if ($raw) $cache[$sym]=$raw;
                 }
                 $reply['bars']=$cache+($reply['bars']??[]);
                 return $reply;
@@ -96,7 +97,8 @@ final class LeaderPaperStore
             $r+=['schema'=>'leader-m15-v1','previous'=>$last,'start'=>$old['start']??$day,
                 'source'=>$source,'base'=>$base,'recorded'=>time(),'retry'=>$again,
                 'unresolvedDays'=>($old['unresolvedDays']??0)+(int)($again || $gap || $r['issues'])];
-            if ($again) $r['cache']=$cache;
+            // Only pin decided inputs. build() rechecks every cached row on retry.
+            if ($again) $r['cache']=array_intersect_key($cache,array_filter($r['inputs']));
             $r['sha256']=hash('sha256',json_encode($r,JSON_THROW_ON_ERROR));
             Store::atomic($again?$retry:$target,$r);
             return self::summary($r,$again||$gap||$r['issues']?'partial':'saved');

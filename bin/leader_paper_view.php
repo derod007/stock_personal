@@ -41,6 +41,18 @@ if (is_file($simPath)) {
 <?php if ($simulation['gap']): ?><p class="note">직전 마감 또는 모의매매 기록에 공백이 있습니다. 보유 중 공백을 지난 건은 미확정입니다.</p><?php endif ?>
 <?php if ($simulation['lateBase']): ?><p class="note">전날 명부가 오늘 장 시작 이후 재구성되어 오늘 진입분은 누적 비교에서 제외합니다.</p><?php endif ?>
 <?php if ($simulation['provider']==='credentials'): ?><p class="note">토스 분봉 인증이 필요합니다. 예약을 실행하는 Windows 사용자로 1회 등록해 주세요.</p><?php endif ?>
+<?php if (!empty($simulation['rejected'])): ?>
+<details open><summary>첫 돌파 후 15분 유지 실패 <?= count($simulation['rejected']) ?>건</summary>
+<?php foreach ($simulation['rejected'] as $stock=>$r): ?>
+<p><?= lw($r['name'].' ('.$stock.')') ?> · 첫 돌파<?= lpTime($r['first']) ?> · 기준선 <?= number_format($r['level']) ?>원
+ · <?= lpTime($r['failed']) ?> <?= $r['close']===null?'거래량 0':'분 종가 '.number_format($r['close']).'원, 기준선 이하' ?> · 미진입</p>
+<?php if (isset($r['dailyClose'])): ?>
+<p class="note">종가 대조 미확정 · 토스 마지막 거래 분<?= lpTime($r['last']) ?> <?= number_format($r['lastClose']) ?>원
+ · 이후<?= lpTime($r['end']) ?>까지 거래량 0 · 저장 일봉 <?= number_format($r['dailyClose']) ?>원. 앞서 확인한 미진입만 기록했습니다.</p>
+<?php endif ?>
+<?php endforeach ?>
+</details>
+<?php endif ?>
 <?php if ($simulation['issues']): ?>
 <details><summary>오늘 자료 확인 필요 <?= count($simulation['issues']) ?>건 · 진입 판정 보류 또는 보유 중 일봉 사용</summary>
 <?php foreach ($simulation['issues'] as $stock=>$issue): ?><p><?= lw($stock.' · '.$issue) ?></p><?php endforeach ?>

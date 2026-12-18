@@ -38,6 +38,38 @@ $empty=static fn()=>['status'=>'credentials','bars'=>[]];
 $initial=P::build($d,[$symbol=>$row],[$symbol=>$daily],[],false,$fetch);
 $book=$initial['book'];
 $id=$symbol.'|'.$row['date'];
+$quiet=$raw;
+for ($i=380;$i<390;$i++) $quiet[$i][5]=0;
+$quiet[0][4]=99;
+$conflict=['close'=>101]+$daily;
+$probe=static fn($minute,$bar,$held=[])=>P::build($d,[$symbol=>$row],[$symbol=>$bar],$held,false,
+    fn()=>['status'=>'ok','bars'=>[$symbol=>$minute]]);
+$no=$probe($quiet,$conflict);
+checkPaper(!P::verify($quiet,$conflict,$d) && !$no['book'] && !$no['issues'] && $no['inputs'][$symbol]
+    && $no['rejected'][$symbol]['first']===541 && $no['rejected'][$symbol]['last']===920
+    && $no['rejected'][$symbol]['dailyClose']===101,'early failure only, never verify conflicted bars');
+$gapBars=$quiet;
+$gapBars[0][4]=100;
+$missing=$gapBars;
+$missing[1][5]=0;
+$print=$quiet;
+$print[389][5]=1;
+$short=$quiet;
+$short[379][5]=0;
+foreach ([$gapBars,$missing,$print,$short,array_slice($quiet,0,-1)] as $bad) {
+    $result=$probe($bad,$conflict);
+    checkPaper(!$result['rejected'] && !$result['new'] && $result['inputs'][$symbol]===null
+        && isset($result['issues'][$symbol]),'never decide entry, gap, actual print or malformed session');
+}
+checkPaper($probe($quiet,['high'=>122]+$conflict)['inputs'][$symbol]===null,'high disagreement');
+$priorBook=$book;
+$priorBook[$id]['day']='2026-12-16';
+$result=$probe($quiet,$conflict,$priorBook);
+checkPaper($result['inputs'][$symbol]===null && $result['book'][$id]['dailyOnly']===[$d],
+    'pending position keeps full verification and fallback');
+$result=$probe($missing,$daily);
+checkPaper($result['rejected'][$symbol]['failed']===542 && $result['rejected'][$symbol]['close']===null
+    && !$result['new'],'zero volume not mislabeled price failure');
 checkPaper(count($book)===1 && $book[$id]['active']===null && $book[$id]['entry']===100,'ignore pre-entry extremes');
 checkPaper(!$initial['results']['done'] && $initial['results']['delta']===null,'empty paired stats');
 foreach ([[93,113,92,100,'stop',93],[113,114,94,100,'target',110],[100,110,95,100,'tie',95]] as [$o,$h,$l,$c,$why,$price]) {
@@ -73,14 +105,14 @@ try {
     checkPaper(S::update($prev,$state,$never)['status']==='skipped' && !is_dir($dir),'no close');
     foreach ([$prev,$d] as $day) {
         $report=['day'=>$day,'schema'=>2,'scanHash'=>'h','book'=>[],'results'=>[],'recorded'=>strtotime($day.' 20:20 +0900'),
-            'rows'=>$day===$prev?[$symbol=>$row,$second=>$row]:[],
-            'market'=>['leaders'=>range(1,500),'bars'=>[$symbol=>$daily,$second=>$daily]]];
+            'rows'=>$day===$prev?[$symbol=>$row,$second=>$row,'A'=>$row,'B'=>$row]:[],
+            'market'=>['leaders'=>range(1,500),'bars'=>[$symbol=>$daily,$second=>$daily,'A'=>$conflict,'B'=>$daily]]];
         $report['sha256']=hash('sha256',json_encode($report,JSON_THROW_ON_ERROR));
         Store::atomic($watch.'/'.$day.'.json',$report);
     }
     $before=hash_file('sha256',$watch.'/'.$d.'.json');
-    $r=S::update($d,$state,$fetch);
-    checkPaper($r['status']==='partial' && $r['entries']===1,'incomplete pair');
+    $r=S::update($d,$state,fn()=>['status'=>'ok','bars'=>[$symbol=>$raw,'A'=>$quiet,'B'=>$missing]]);
+    checkPaper($r['status']==='partial' && $r['entries']===1 && $r['closeWarnings']===1,'incomplete pair');
     $r=S::update($d,$state,function($day,$symbols) use ($second,$raw){
         checkPaper($symbols===[$second],'retry failed symbol only');
         return ['status'=>'ok','bars'=>[$second=>$raw]];
@@ -100,6 +132,8 @@ try {
     $html=ob_get_clean();
     checkPaper(str_contains($html,'신규 진입 2건') && str_contains($html,'09:16') &&
         str_contains($html,'&lt;모의&gt;') && str_contains($html,'진행 0/5'),'view and escaping');
+    checkPaper(str_contains($html,'종가 대조 미확정') && str_contains($html,'09:02 거래량 0')
+        && str_contains($html,'15:20 100원') && str_contains($html,'09:01 분 종가 99원'),'separate rejection causes');
     file_put_contents($path,'{}');
     try { S::update($d,$state,$never); throw new LogicException('corrupt file accepted'); }
     catch (RuntimeException $e) {checkPaper(file_get_contents($path)==='{}','corruption retained');}

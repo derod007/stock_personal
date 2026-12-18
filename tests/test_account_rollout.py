@@ -34,8 +34,9 @@ class Rollout(unittest.TestCase):
             self.assertEqual(journal.read_bytes(), before)
 
     def test_paired_study_runs_after_zero_main_candidates_and_fails_independently(self):
-        for fail, watch_fail in ((False, False), (True, False), (False, True)):
-            with self.subTest(fail=fail, watch_fail=watch_fail), tempfile.TemporaryDirectory() as tmp:
+        for failure in (None, 'pullback_pair.php', 'leader_watch.php', 'leader_paper.php', 'leader_industry.php'):
+            fail, watch_fail = failure == 'pullback_pair.php', failure == 'leader_watch.php'
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
                 state = pathlib.Path(tmp)
                 calls = []
                 sectors = {'005930.KS': 'semi'}
@@ -52,20 +53,22 @@ class Rollout(unittest.TestCase):
                         self.assertEqual(json.loads(kw['input']), {'audit':'fixture.json','sectors':sectors})
                         if fail:
                             raise subprocess.CalledProcessError(1,cmd,stderr='missing close')
-                    if script == 'leader_watch.php' and watch_fail:
-                        raise subprocess.CalledProcessError(1,cmd,stderr='no board')
+                    if script == failure:
+                        raise subprocess.CalledProcessError(1,cmd,stderr='observer unavailable')
                     return SimpleNamespace(stdout='{"status":"saved"}')
                 self.assertEqual(daily.update(ROOT/'config/paper-kr-recovery-v2.json', state, runner), 0)
                 self.assertNotIn('paper_account.php',calls)
                 tail=['type1_track.php','trend_track.php','pullback_pair.php','leader_watch.php']
                 if not watch_fail:
-                    tail.append('leader_paper.php')
+                    tail.extend(['leader_paper.php','leader_industry.php'])
                 self.assertEqual(calls[-len(tail):],tail)
                 record = json.loads(next((state/'runs/paper-kr-recovery-v2-forward').glob('*.json')).read_text())
                 self.assertEqual(record['status'], 'success')
                 self.assertEqual(record['pullback_pair']['status'],'failed' if fail else 'saved')
                 self.assertEqual(record['leader_watch']['status'],'failed' if watch_fail else 'saved')
-                self.assertEqual(record['leader_paper']['status'],'skipped' if watch_fail else 'saved')
+                for key in ('leader_paper','leader_industry'):
+                    expected = 'failed' if failure == key+'.php' else 'saved'
+                    self.assertEqual(record[key]['status'],'skipped' if watch_fail else expected)
 
     def test_v2_routes_first_run_and_observers_without_reusing_v1(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -93,7 +96,7 @@ class Rollout(unittest.TestCase):
                 return SimpleNamespace(stdout='{"status":"saved"}')
             self.assertEqual(daily.update(config,state,runner),0)
             self.assertEqual(calls[:5],['paper_account_preflight.php','paper_scan_universe.php','fetch_comparison_data.py','paper_patch_naver_daily.php','paper_account.php'])
-            self.assertEqual(calls[-4:],['type1_track.php','trend_track.php','leader_watch.php','leader_paper.php'])
+            self.assertEqual(calls[-5:],['type1_track.php','trend_track.php','leader_watch.php','leader_paper.php','leader_industry.php'])
             self.assertEqual(old.read_bytes(),b'preserved halted v1 fixture')
             record=json.loads(next((state/'runs/paper-kr-recovery-v2-forward').glob('*.json')).read_text())
             self.assertEqual(record['status'],'success')

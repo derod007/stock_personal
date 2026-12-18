@@ -18,6 +18,9 @@ jobs:
           php -l bin/leader_paper.php
           php -l bin/leader_paper_view.php
           php tests/leader_paper.php
+          php -l bin/leader_industry.php
+          php -l bin/leader_industry_view.php
+          php tests/leader_industry.php
           python3 -m unittest tests.test_leader_minutes
           php -l type1_scan.php
           php -l bin/type1/Classifier.php

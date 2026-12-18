@@ -106,6 +106,10 @@ if ($canCheck && is_string($check) && isset($rows[$check]) && $rows[$check]['age
 <?php (static function () use ($report,$folder,$day) {
     require __DIR__.'/bin/leader_paper_view.php';
 })(); ?>
+<?php $industryRows=(static function () use ($report,$day) {
+    require __DIR__.'/bin/leader_industry_view.php';
+    return $industryRows;
+})(); ?>
 <?php endif ?>
 <details class="guide"><summary>선정 기준과 5분봉 확인 방법</summary>
 <p>기준봉은 마감 스캔 <?= $limit ?>위 이내에서 시가 대비 종가가 8% 이상 오르고 거래량이 직전 20거래일 평균의 3배 이상인 날입니다. 같은 종목은 가장 최근 기준봉으로 갱신합니다.</p>
@@ -138,13 +142,24 @@ if ($canCheck && is_string($check) && isset($rows[$check]) && $rows[$check]['age
 <?php endif ?>
 <div class="filters" aria-label="상태 필터">
 <?php foreach ($groups as $id=>$label): ?><button type="button" data-filter="<?= $id ?>" aria-pressed="<?= $id==='all'?'true':'false' ?>"><?= $label ?> <b><?= $counts[$id]??0 ?></b></button><?php endforeach ?>
+<?php if (!empty($industryRows)): ?>
+<select id="industry" aria-label="다음 거래일 감시 필터"><option value="">전체 종목</option><option value="watch">다음 감시</option><option value="pass">다음 감시 · 과반 상승</option></select>
+<?php endif ?>
 <input id="find" type="search" placeholder="종목명 또는 코드" aria-label="종목 검색"></div>
-<form method="post" class="board-table"><table><thead><tr><th>종목 / 현재 순위</th><th>상태</th><th>기준봉 / 경과</th><th>종가 추이</th><th>종가</th><th>기준봉 고가</th><th>거리</th><th>5일선</th><th>거래량 비율</th><?php if ($canCheck): ?><th>장중</th><?php endif ?></tr></thead>
+<form method="post" class="board-table"><table><thead><tr><th>종목 / 현재 순위</th><th>상태</th>
+<?php if (!empty($industryRows)): ?><th>업종 / 동료 상승</th><th>업종 내 순위</th><th>지수 대비</th><?php endif ?>
+<th>기준봉 / 경과</th><th>종가 추이</th><th>종가</th><th>기준봉 고가</th><th>거리</th><th>5일선</th><th>거래량 비율</th><?php if ($canCheck): ?><th>장중</th><?php endif ?></tr></thead>
 <tbody>
 <?php foreach ($rows as $sym=>$r): $group=lwGroup($r['status']); ?>
-<tr data-group="<?= $group ?>" data-tier="<?= $r['band']??100 ?>" data-stock="<?= lw($sym.' '.$r['name']) ?>">
+<?php $ind=$industryRows[$sym]??null; ?>
+<tr data-group="<?= $group ?>" data-tier="<?= $r['band']??100 ?>" data-stock="<?= lw($sym.' '.$r['name']) ?>" data-industry="<?= !empty($ind['eligible'])?($ind['pass']?'pass':'watch'):'' ?>">
 <td><a href="index.php?symbol=<?= rawurlencode($sym) ?>"><?= lw($r['name']) ?></a><small><?= lw($sym) ?> · <?= $r['todayRank'] ? $r['todayRank'].'위':$limit.'위 밖' ?></small></td>
 <td><span class="flag"><?= lw($r['status']) ?></span><small><?= lw($r['firstClose']?'첫 종가 돌파 '.substr($r['firstClose'],5):($r['first']?'첫 장중 돌파 '.substr($r['first'],5):$r['source'])) ?></small></td>
+<?php if (!empty($industryRows)): ?>
+<td><?= lw($ind['group']??'—') ?><small><?= lw($ind['issue']??(($ind['pass']?'과반 상승':'미통과').' '.$ind['up'].'/'.$ind['peers'])) ?></small></td>
+<td>거래대금 <?= $ind['amountRank']===null?'—':$ind['amountRank'].'/'.$ind['n'] ?><small>상승률 <?= $ind['gainRank']===null?'—':$ind['gainRank'].'/'.$ind['n'] ?></small></td>
+<td><?= $ind['excess']===null?'—':sprintf('%+.2f%%p',$ind['excess']) ?><small><?= $ind['eligible']?'다음 감시 ':'' ?><?= match($ind['defense']){true=>'하락장 방어',false=>'방어 실패',default=>''} ?></small></td>
+<?php endif ?>
 <td><?= lw(substr($r['date'],5)) ?> · D+<?= $r['age'] ?><small><?= $legacy?'':LeaderResults::BANDS[$r['band']].' ' ?><?= $r['rank'] ?>위 · 양봉 +<?= number_format($r['body'],1) ?>%</small></td>
 <td><?= lwLine($r) ?></td>
 <td><?= number_format($r['close']) ?><small><?= match($r['closeSource']){'naver_daily'=>'네이버 일봉','KRX'=>'KRX 일봉',default=>'Yahoo 일봉'} ?></small></td>
@@ -158,11 +173,14 @@ if ($canCheck && is_string($check) && isset($rows[$check]) && $rows[$check]['age
 <script>
 const filters=document.querySelectorAll('[data-filter]'), rows=document.querySelectorAll('[data-group]'), search=document.querySelector('#find');
 const bands=document.querySelectorAll('[data-band]');
+const industry=document.querySelector('#industry');
+if(industry) industry.onchange=update;
 let selected='all', tier='all';
 function update(){
   let count=0, counts={all:0};
   for(const row of rows){
-    const skip=(tier!=='all' && row.dataset.tier!==tier) || !row.dataset.stock.toUpperCase().includes(search.value.trim().toUpperCase());
+    const skip=(industry?.value==='watch' && !row.dataset.industry) || (industry?.value==='pass' && row.dataset.industry!=='pass') ||
+      (tier!=='all' && row.dataset.tier!==tier) || !row.dataset.stock.toUpperCase().includes(search.value.trim().toUpperCase());
     if(!skip){counts.all++; counts[row.dataset.group]=(counts[row.dataset.group]||0)+1;}
     row.hidden=skip || (selected!=='all' && row.dataset.group!==selected);
     if(!row.hidden) count++;

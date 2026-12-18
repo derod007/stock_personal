@@ -134,6 +134,37 @@ try {
     ok500(count($fallback['leaders'])===500 && isset($fallback['bars']['000501.KS']) && !isset($fallback['bars']['000001.KS']),'outside quote and provisional exclusion');
     reject500(fn()=>$evening->evening($days[36],[],$scan),'stale Naver');
     reject500(fn()=>$evening->evening($day,[],array_reverse($scan)),'rank mismatch');
+    $preferredFeed=static function(array $extra) use ($testFeed,$root) {
+        return new LeaderMarket($root.'/market',static function($url) use ($extra,$testFeed) {
+            $result=$testFeed($url);
+            if (str_contains($url,'daum.net') && str_contains($url,'market=KOSPI') && str_contains($url,'page=1&')) {
+                $result['data']=array_merge($extra,$result['data']);
+            }
+            foreach ($result['datas']??[] as $i=>$quote) {
+                if (in_array($quote['itemCode'],['005935','005387','005389'],true)) {
+                    $result['datas'][$i]['stockExchangeType']['code']='KS';
+                }
+            }
+            return $result;
+        });
+    };
+    $legacy=[
+        ['name'=>'삼성전자우','symbolCode'=>'A005935','code'=>'KR7005931001','accTradePrice'=>30000],
+        ['name'=>'현대차2우B','symbolCode'=>'A005387','code'=>'KR7005382007','accTradePrice'=>29000],
+        ['name'=>'현대차3우B','symbolCode'=>'A005389','code'=>'KR7005383005','accTradePrice'=>28000],
+    ];
+    $withPreferred=$preferredFeed($legacy);
+    $listed=$withPreferred->evening($day,[],$scan);
+    ok500(array_slice(array_keys($listed['leaders']),0,3)===['005935.KS','005387.KS','005389.KS']
+        && count($listed['leaders'])===500 && isset($listed['bars']['005935.KS']),'preferred quotes and ranks');
+    ok500(ChartEntryLab\KrAmountLeadersClient::shortCode('A005935','KR7005931001')===null,'account parser unchanged');
+    $changed=$scan;
+    $changed[99]['yahoo']='999999.KS';
+    reject500(fn()=>$withPreferred->evening($day,[],$changed),'all 100 comparable positions required');
+    foreach ([['name'=>'삼성전자'],['code'=>'KR7005381009'],['code'=>'KR7005932001'],['symbolCode'=>'A00593X']] as $bad) {
+        reject500(fn()=>$preferredFeed([$bad+$legacy[0]])->evening($day,[],$scan),'unrelated mismatch');
+    }
+    reject500(fn()=>$preferredFeed([$legacy[0],$legacy[0]])->evening($day,[],$scan),'duplicate preferred');
     $snap=['day'=>$day,'leaders'=>$scan];
     $bytes=json_encode($snap,JSON_THROW_ON_ERROR);
     $path=$folder.'/snapshot-'.$day.'.json';

@@ -29,7 +29,9 @@ function leaderMinutes(string $day, array $symbols): array
 
 try {
     $state=Store::load(Store::folder());
-    $result=LeaderPaperStore::update(gmdate('Y-m-d',time()+32400),$state,'leaderMinutes');
+    $day=gmdate('Y-m-d',time()+32400);
+    if (isset(getopt('', ['latest'])['latest'])) $day=$state['last_day']??$day;
+    $result=LeaderPaperStore::update($day,$state,'leaderMinutes');
     echo json_encode($result,JSON_THROW_ON_ERROR).PHP_EOL;
 } catch (Throwable $e) {
     fwrite(STDERR,$e->getMessage().PHP_EOL);

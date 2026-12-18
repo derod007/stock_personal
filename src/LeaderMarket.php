@@ -103,10 +103,21 @@ final class LeaderMarket
         return $data;
     }
 
+    /** Some legacy preferred shares use different class digits in the two fields.
+     * Keep the quoted short code, never synthesize one from an ISIN. */
+    private static function preferredCode(string $name, string $symbol, string $standard): ?string
+    {
+        if (!preg_match('/우B?$/uD',$name) ||
+            !preg_match('/^A?([0-9]{5})([579])$/D',strtoupper(trim($symbol)),$m)) return null;
+        $class = ['5'=>'1','7'=>'2','9'=>'3'][$m[2]];
+        if (!preg_match('/^KR7'.$m[1].$class.'00[0-9]$/D',strtoupper(trim($standard)))) return null;
+        return $m[1].$m[2];
+    }
+
     /** Same-evening fallback while the official daily file is pending. */
     public function evening(string $day, array $extra, array $scan): array
     {
-        $pool = $seen = [];
+        $pool = $seen = $preferred = [];
         foreach (['KOSPI'=>'KS','KOSDAQ'=>'KQ'] as $market=>$suffix) {
             $accepted = 0;
             for ($page=1; $page<=12 && $accepted<self::LIMIT; ++$page) {
@@ -119,6 +130,10 @@ final class LeaderMarket
                     $won = $row['accTradePrice'] ?? 0;
                     if (!is_numeric($won) || $won<=0 || KrAmountLeadersClient::excludedFromAmountRank($name)) continue;
                     $code = KrAmountLeadersClient::shortCode($row['symbolCode']??'', $row['code']??'');
+                    if ($code===null) {
+                        $code = self::preferredCode($name,$row['symbolCode']??'',$row['code']??'');
+                        if ($code!==null) $preferred[$code.'.'.$suffix] = true;
+                    }
                     if (!$code || !$name || isset($seen[$code])) throw new \RuntimeException('Invalid Daum listing');
                     $seen[$code] = true;
                     $pool[] = ['symbol'=>$code.'.'.$suffix,'name'=>$name,'won'=>(int)$won];
@@ -128,7 +143,10 @@ final class LeaderMarket
             if ($accepted<self::LIMIT) throw new \RuntimeException('Incomplete Daum market');
         }
         $leaders = self::rank($pool);
-        if (array_slice(array_keys($leaders),0,100)!==array_column($scan,'yahoo')) {
+        // The independent Type1 scan skips the conflicting class codes. Compare
+        // all 100 positions on its universe without removing them from TOP500.
+        $comparable = array_diff_key($leaders,$preferred);
+        if (count($comparable)<100 || array_slice(array_keys($comparable),0,100)!==array_column($scan,'yahoo')) {
             throw new \RuntimeException('TOP100 differs from closing scan');
         }
         $bars = [];

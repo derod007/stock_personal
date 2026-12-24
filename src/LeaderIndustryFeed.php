@@ -97,7 +97,7 @@ final class LeaderIndustryFeed
                 $market=$r['stockExchangeType']['code']??'';
                 if (!in_array($code,$batch,true) || array_key_exists($code,$prices)
                     || !in_array($market,['KS','KQ'],true)) throw new \RuntimeException('Unmatched stock');
-                if (substr($r['localTradedAt']??'',0,10)!==$day || ($r['marketStatus']??'')!=='CLOSE') continue;
+                if (!LeaderMarket::regularClose($day,$r)) continue;
                 if (($r['tradeStopType']['name']??'')==='HALTED'
                     && ($r['accumulatedTradingVolumeRaw']??null)===''
                     && ($r['accumulatedTradingValueRaw']??null)==='') {

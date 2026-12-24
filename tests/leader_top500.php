@@ -154,6 +154,19 @@ try {
         ['name'=>'현대차3우B','symbolCode'=>'A005389','code'=>'KR7005383005','accTradePrice'=>28000],
     ];
     $withPreferred=$preferredFeed($legacy);
+    $alpha=['name'=>'한화머시너리앤서비스홀딩스3우B','symbolCode'=>'A0220WL','code'=>'KR70220WK021','accTradePrice'=>31000];
+    ok500(isset($preferredFeed([$alpha])->evening($day,[],$scan)['leaders']['0220WL.KS']),'verified letter class');
+    foreach (['name'=>'다른우','code'=>'KR70220WK022','symbolCode'=>'A0220WKX'] as $key=>$value) {
+        reject500(fn()=>$preferredFeed([[$key=>$value]+$alpha])->evening($day,[],$scan),'unmatched class');
+    }
+    foreach (['15:29:00','16:00:00','20:00:00'] as $time) {
+        ok500(!LeaderMarket::regularClose($day,['marketStatus'=>'CLOSE','localTradedAt'=>$day.'T'.$time.'+09:00']),'wrong session');
+    }
+    ok500(LeaderMarket::regularClose('2026-11-19',['marketStatus'=>'CLOSE','localTradedAt'=>'2026-11-19T16:30:00.000+09:00']),'late close');
+    $bar=['open'=>1,'high'=>3,'low'=>1,'close'=>2,'volume'=>50];
+    $audit=LeaderUniverse::compareBars(['a'=>$bar,'b'=>$bar],['a'=>['close'=>3]+$bar]);
+    ok500($audit['compared']===1 && $audit['missingOfficial']===1 && $audit['differences']['close']===1
+        && array_sum($audit['differences'])===1,'audit separates missing and changed bars');
     $listed=$withPreferred->evening($day,[],$scan);
     ok500(array_slice(array_keys($listed['leaders']),0,3)===['005935.KS','005387.KS','005389.KS']
         && count($listed['leaders'])===500 && isset($listed['bars']['005935.KS']),'preferred quotes and ranks');
@@ -178,6 +191,22 @@ try {
     $offline=new LeaderMarket($root.'/market',fn()=>throw new RuntimeException('unexpected fetch'));
     ok500(LeaderUniverse::save($folder,$state,$day,$offline)['status']==='unchanged' && hash_file('sha256',$path2)===$before,'immutable repeat');
     ok500(file_get_contents($path)===$bytes && !is_dir($dir.'/leader-watch-v1'),'isolated files');
+    // Simulate an immutable provisional close. The next board must use KRX
+    // history without replacing that file or changing the prior ranking.
+    $provisional=LeaderUniverse::read($path2);
+    $provisional['market']['source']='Daum/Naver';
+    $provisional['market']['bars'][$symbol]['close']=105;
+    $provisional['sha256']=hash('sha256',json_encode($provisional,JSON_THROW_ON_ERROR));
+    $published=json_encode($provisional,JSON_THROW_ON_ERROR);
+    file_put_contents($path2,$published);
+    $next=$days[36];
+    $nextBytes=json_encode(['day'=>$next,'leaders'=>$scan],JSON_THROW_ON_ERROR);
+    file_put_contents($folder.'/snapshot-'.$next.'.json',$nextBytes);
+    $nextState=['last_day'=>$next,'days'=>$at(36),'captures'=>[$next=>['snapshot_sha256'=>hash('sha256',$nextBytes)]]];
+    $result=LeaderUniverse::save($folder,$nextState,$next,$krxFeed);
+    $nextBoard=LeaderUniverse::read($root.'/'.$next.'.json');
+    ok500($result['priorPriceAudit']['differences']['close']===1 && $nextBoard['sources'][$day]==='KRX'
+        && file_get_contents($path2)===$published,'official history and immutable prior board');
     $broken=json_decode(file_get_contents($path2),true);
     $broken['market']['leaders'][$symbol]['rank']=400;
     file_put_contents($path2,json_encode($broken));

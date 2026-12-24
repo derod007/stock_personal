@@ -68,7 +68,7 @@ $transport=static function($url,$headers) use($base) {
             'list'=>[['CMP_CD'=>$id==='1010'?'0035S0':'000001','IDX_CD'=>'G'.$id,'IDX_NM_KOR'=>'WICS 예시']]];
     }
     if (str_contains($url,'data-dbg')) return ['OutBlock_1'=>[]];
-    $quote=['stockExchangeType'=>['code'=>'KQ'],'localTradedAt'=>$base,'marketStatus'=>'CLOSE',
+    $quote=['stockExchangeType'=>['code'=>'KQ'],'localTradedAt'=>$base.'T15:30:00+09:00','marketStatus'=>'CLOSE',
         'fluctuationsRatioRaw'=>'1','closePriceRaw'=>100,'accumulatedTradingValueRaw'=>1000,'accumulatedTradingVolumeRaw'=>10];
     if (str_contains($url,'index/')) return ['datas'=>[['itemCode'=>'KOSDAQ']+$quote]];
     return ['datas'=>[['itemCode'=>'0035S0']+$quote,['itemCode'=>'000270','localTradedAt'=>'2026-12-17']+$quote]];

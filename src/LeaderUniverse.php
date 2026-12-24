@@ -97,17 +97,19 @@ final class LeaderUniverse
             $previous = $files ? self::read(end($files)) : null;
             if ($previous && $previous['day']>=$day) throw new \RuntimeException('Out of order TOP500');
             $scan = Charts::snapshot($folder,$state,$day)['leaders'];
-            $read = static function(string $d,array $extra) use ($feed,$dir,$day,$scan) {
+            $audit = [];
+            $read = static function(string $d,array $extra) use ($feed,$dir,$day,$scan,&$audit) {
                 $path = $dir.'/'.$d.'.json';
                 $frozen = is_file($path) ? self::read($path)['market'] : null;
                 if ($frozen && $frozen['source']==='KRX') return $frozen;
                 $official = $feed->exchange($d);
                 if ($frozen) {
-                    // Keep the published rank and candles. Only prior history for
-                    // non-tracked names outside the list can come from the later file.
+                    // Preserve the published universe and all prior decisions. Use
+                    // official price history only for the board being built now.
                     if (!$official) throw new \RuntimeException('Official history unavailable '.$d);
-                    $frozen['bars'] += array_diff_key($official['bars'],$frozen['coverage']);
-                    return $frozen;
+                    $audit[$d] = self::compareBars($frozen['bars'],$official['bars']);
+                    $official['leaders'] = $frozen['leaders'];
+                    return $official;
                 }
                 if ($official) return $official;
                 if ($d!==$day || $day!==gmdate('Y-m-d',time()+32400)) {
@@ -118,16 +120,31 @@ final class LeaderUniverse
                 return $live;
             };
             $report = self::build($state['days'],$read,$previous);
+            $report['krxPriceAudit'] = $audit;
             $report['recorded'] = time();
             $report['scanHash'] = $state['captures'][$day]['snapshot_sha256'];
             $report['sha256'] = hash('sha256',json_encode($report,JSON_THROW_ON_ERROR));
             Store::atomic($file,$report);
             return ['status'=>'saved','day'=>$day,'universe'=>500,'source'=>$report['market']['source'],
                 'tracked'=>count($report['rows']),'unresolved'=>$report['anchors']-count($report['rows']),
-                'signals'=>count($report['book']),'issues'=>count($report['issues'])];
+                'signals'=>count($report['book']),'issues'=>count($report['issues']),
+                'priorPriceAudit'=>$audit[$report['previousDay']]??null];
         } finally {
             flock($lock,LOCK_UN);
             fclose($lock);
         }
+    }
+
+    public static function compareBars(array $published,array $official): array
+    {
+        $common = array_intersect_key($published,$official);
+        $counts = array_fill_keys(['open','high','low','close','volume'],0);
+        foreach ($common as $symbol=>$bar) {
+            foreach ($counts as $field=>$_) {
+                if ($bar[$field]!=$official[$symbol][$field]) ++$counts[$field];
+            }
+        }
+        return ['compared'=>count($common),'missingOfficial'=>count($published)-count($common),
+            'differences'=>$counts];
     }
 }

@@ -107,11 +107,21 @@ final class LeaderMarket
      * Keep the quoted short code, never synthesize one from an ISIN. */
     private static function preferredCode(string $name, string $symbol, string $standard): ?string
     {
+        // KRX short code and the distributor's class ISIN differ for this issue.
+        if ($symbol==='A0220WL' && $standard==='KR70220WK021'
+            && $name==='한화머시너리앤서비스홀딩스3우B') return '0220WL';
         if (!preg_match('/우B?$/uD',$name) ||
             !preg_match('/^A?([0-9]{5})([579])$/D',strtoupper(trim($symbol)),$m)) return null;
         $class = ['5'=>'1','7'=>'2','9'=>'3'][$m[2]];
         if (!preg_match('/^KR7'.$m[1].$class.'00[0-9]$/D',strtoupper(trim($standard)))) return null;
         return $m[1].$m[2];
+    }
+
+    public static function regularClose(string $day,array $quote): bool
+    {
+        $end = in_array($day,['2025-11-13','2026-11-19'],true)?'16:30':'15:30';
+        return ($quote['marketStatus']??'')==='CLOSE' &&
+            preg_match('/^'.preg_quote($day,'/').'T'.$end.':00(?:\.0+)?\+09:00$/D',$quote['localTradedAt']??'')===1;
     }
 
     /** Same-evening fallback while the official daily file is pending. */
@@ -134,7 +144,10 @@ final class LeaderMarket
                         $code = self::preferredCode($name,$row['symbolCode']??'',$row['code']??'');
                         if ($code!==null) $preferred[$code.'.'.$suffix] = true;
                     }
-                    if (!$code || !$name || isset($seen[$code])) throw new \RuntimeException('Invalid Daum listing');
+                    if (!$code || !$name || isset($seen[$code])) {
+                        $id = preg_replace('/[^A-Z0-9]/','',substr($row['symbolCode']??'',0,12));
+                        throw new \RuntimeException("Invalid Daum listing $market page=$page symbol=$id");
+                    }
                     $seen[$code] = true;
                     $pool[] = ['symbol'=>$code.'.'.$suffix,'name'=>$name,'won'=>(int)$won];
                     ++$accepted;
@@ -159,7 +172,8 @@ final class LeaderMarket
             foreach ($quotes as $q) {
                 $sym = ($q['itemCode']??'').'.'.($q['stockExchangeType']['code']??'');
                 if (!in_array($sym,$batch,true) || isset($bars[$sym])) throw new \RuntimeException('Naver identity mismatch');
-                if (substr($q['localTradedAt']??'',0,10)!==$day || ($q['marketStatus']??'')!=='CLOSE') continue;
+                // Only the KRX closing print. Never substitute integrated or after-hours quotes.
+                if (!self::regularClose($day,$q)) continue;
                 $bar = self::bar([$q['openPriceRaw']??null,$q['highPriceRaw']??null,$q['lowPriceRaw']??null,
                     $q['closePriceRaw']??null,$q['accumulatedTradingVolumeRaw']??null]);
                 if ($bar) $bars[$sym] = $bar;

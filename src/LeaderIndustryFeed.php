@@ -24,6 +24,10 @@ final class LeaderIndustryFeed
             curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_ENCODING=>'',
                 CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>12,CURLOPT_USERAGENT=>'Mozilla/5.0',
                 CURLOPT_HTTPHEADER=>array_merge(['Accept: application/json'],$headers)]);
+            if (PHP_OS_FAMILY==='Windows' && defined('CURLSSLOPT_NATIVE_CA')
+                && str_starts_with($url,'https://www.wiseindex.com/')) {
+                curl_setopt($ch,CURLOPT_SSL_OPTIONS,CURLSSLOPT_NATIVE_CA);
+            }
             $body=curl_exec($ch);
             $status=curl_getinfo($ch,CURLINFO_HTTP_CODE);
             if ($status===200 && $body) return json_decode($body,true,512,JSON_THROW_ON_ERROR);

@@ -46,6 +46,10 @@ if (is_file($simPath)) {
 <?php foreach ($simulation['rejected'] as $stock=>$r): ?>
 <p><?= lw($r['name'].' ('.$stock.')') ?> · 첫 돌파<?= lpTime($r['first']) ?> · 기준선 <?= number_format($r['level']) ?>원
  · <?= lpTime($r['failed']) ?> <?= $r['close']===null?'거래량 0':'분 종가 '.number_format($r['close']).'원, 기준선 이하' ?> · 미진입</p>
+<?php if (isset($r['regularHash'])): ?>
+<p class="note">토스 분봉과 KRX 일봉 불일치 · KRX와 시고저종이 일치한 네이버 정규장 분봉으로 대조했습니다.
+토스에서도 같은 시각에 기준선 이하로 마감해 미진입만 기록했습니다.</p>
+<?php endif ?>
 <?php if (isset($r['dailyClose'])): ?>
 <p class="note">종가 대조 미확정 · 토스 마지막 거래 분<?= lpTime($r['last']) ?> <?= number_format($r['lastClose']) ?>원
  · 이후<?= lpTime($r['end']) ?>까지 거래량 0 · 저장 일봉 <?= number_format($r['dailyClose']) ?>원. 앞서 확인한 미진입만 기록했습니다.</p>

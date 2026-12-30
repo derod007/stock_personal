@@ -23,6 +23,14 @@ final class LeaderPaper
     // This intermediate check alone must never authorize a fill or an exit.
     private static function session(array $raw, array $daily, string $day): array
     {
+        $bars=self::minutes($raw,$day);
+        if (!$bars || reset($bars)[0]!=$daily['open'] || max(array_column($bars,1))!=$daily['high']
+            || min(array_column($bars,2))!=$daily['low']) return [];
+        return $bars;
+    }
+
+    private static function minutes(array $raw,string $day): array
+    {
         $start = $raw[0][0] ?? 0;
         $shift = in_array($day,['2025-11-13','2026-11-19'],true)?60:0;
         if (!array_is_list($raw) || ($start !== 541+$shift && !($start === 601 && preg_match('/-01-0[1-7]$/D',$day)))
@@ -37,8 +45,6 @@ final class LeaderPaper
             if ($v<0 || $l<=0 || $l>min($o,$c) || $h<max($o,$c)) return [];
             $bars[$t] = [$o,$h,$l,$c];
         }
-        if (!$bars || reset($bars)[0]!=$daily['open'] || max(array_column($bars,1))!=$daily['high']
-            || min(array_column($bars,2))!=$daily['low']) return [];
         return $bars;
     }
 
@@ -156,8 +162,25 @@ final class LeaderPaper
         return $out;
     }
 
+    // Both feeds must independently reject on a traded close at the same time.
+    // Missing minutes never establish a rejection, entry, or exit here.
+    private static function corroborate(array $raw,array $daily,string $day,float $level,callable $regular): array
+    {
+        $bars=self::minutes($raw,$day);
+        if (!$bars) return [];
+        $a=self::decision($bars,$level);
+        if (!isset($a['close'])) return [];
+        $rows=$regular();
+        $second=LeaderRegularMinutes::bars($rows,$day,$daily,$raw[0][0]);
+        if (!$second) return [];
+        $b=self::decision($second,$level);
+        if (!isset($b['close']) || $a['first']!==$b['first'] || $a['failed']!==$b['failed']) return [];
+        return $b+['evidence'=>'naver_krx_rejection','tossClose'=>$a['close'],
+            'regularHash'=>hash('sha256',json_encode($rows,JSON_THROW_ON_ERROR))];
+    }
+
     public static function build(string $day, array $previous, array $daily, array $book,
-                                 bool $gap, callable $fetch): array
+                                 bool $gap, callable $fetch, ?callable $regular=null): array
     {
         $eligible=self::screen($previous);
         $need=$issues=$inputs=$new=$rejected=$held=[];
@@ -182,6 +205,10 @@ final class LeaderPaper
             $verified[$sym]=self::verify($raw,$daily[$sym],$day);
             if (!$verified[$sym] && !isset($held[$sym]) && isset($eligible[$sym])) {
                 $no=self::earlyRejection($raw,$daily[$sym],$day,$eligible[$sym]['high']);
+                if (!$no && $raw && $regular) {
+                    $no=self::corroborate($raw,$daily[$sym],$day,$eligible[$sym]['high'],
+                        fn()=>$regular($day,$sym));
+                }
                 if ($no) {
                     $rejected[$sym]=$no+['name'=>$eligible[$sym]['name']];
                     $inputs[$sym]=hash('sha256',json_encode($raw,JSON_THROW_ON_ERROR));

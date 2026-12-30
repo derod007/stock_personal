@@ -98,7 +98,7 @@ if ($canCheck && is_string($check) && isset($rows[$check]) && $rows[$check]['age
 <?php if (!$report): ?>
 <p class="note"><?= lw($error ?? '첫 관찰 자료를 기다리고 있습니다. 마감 작업이 끝나면 이곳에 표시됩니다.') ?></p>
 <?php else: ?>
-<?php if (!$legacy && $lastScan > $dates[0]): ?><p class="note">최근 마감 <?= lw($lastScan) ?>의 TOP500 결과가 아직 없습니다.</p><?php endif ?>
+<?php if (!$legacy && $lastScan > $dates[0]): ?><p class="note">최근 마감 <?= lw($lastScan) ?>의 TOP500 결과가 아직 없습니다. KRX 양 시장 일봉이 확인되면 예약 실행에서 누락된 날짜부터 복구합니다. 아래는 <?= lw($day) ?> 저장본입니다.</p><?php endif ?>
 <div class="summary"><b><?= lw($day) ?> 마감 · <?= $legacy?'이전 TOP100':'TOP500' ?></b> · 기준봉 <?= $report['anchors'] ?>종목 중 <?= count($rows) ?>종목 표시 · 현재 <?= $limit ?>위 밖 <?= $outside ?>종목 · 추적 미확정 <?= $report['anchors']-count($rows) ?>종목</div>
 <?php if (!$legacy): ?>
 <?php if ($report['gap']): ?><p class="note">직전 관찰 저장이 빠졌습니다. 공백을 지나는 진행 중 성과는 미확정입니다.</p><?php endif ?>

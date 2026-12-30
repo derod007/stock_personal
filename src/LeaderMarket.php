@@ -94,6 +94,7 @@ final class LeaderMarket
             $url = 'https://data-dbg.krx.co.kr/svc/apis/sto/'.$prefix.'_bydd_trd?basDd='.str_replace('-','',$day);
             $markets[$market] = $this->get($url,['AUTH_KEY: '.$key])['OutBlock_1'] ?? null;
             if ($markets[$market]===[]) return null;
+            if (!is_array($markets[$market])) throw new \RuntimeException('Invalid official response '.$market);
         }
         $data = self::fromExchange($day,$markets);
         if (!is_dir($this->dir) && !mkdir($this->dir,0770,true) && !is_dir($this->dir)) {
@@ -103,85 +104,10 @@ final class LeaderMarket
         return $data;
     }
 
-    /** Some legacy preferred shares use different class digits in the two fields.
-     * Keep the quoted short code, never synthesize one from an ISIN. */
-    private static function preferredCode(string $name, string $symbol, string $standard): ?string
-    {
-        // KRX short code and the distributor's class ISIN differ for this issue.
-        if ($symbol==='A0220WL' && $standard==='KR70220WK021'
-            && $name==='한화머시너리앤서비스홀딩스3우B') return '0220WL';
-        if (!preg_match('/우B?$/uD',$name) ||
-            !preg_match('/^A?([0-9]{5})([579])$/D',strtoupper(trim($symbol)),$m)) return null;
-        $class = ['5'=>'1','7'=>'2','9'=>'3'][$m[2]];
-        if (!preg_match('/^KR7'.$m[1].$class.'00[0-9]$/D',strtoupper(trim($standard)))) return null;
-        return $m[1].$m[2];
-    }
-
     public static function regularClose(string $day,array $quote): bool
     {
         $end = in_array($day,['2025-11-13','2026-11-19'],true)?'16:30':'15:30';
         return ($quote['marketStatus']??'')==='CLOSE' &&
             preg_match('/^'.preg_quote($day,'/').'T'.$end.':00(?:\.0+)?\+09:00$/D',$quote['localTradedAt']??'')===1;
-    }
-
-    /** Same-evening fallback while the official daily file is pending. */
-    public function evening(string $day, array $extra, array $scan): array
-    {
-        $pool = $seen = $preferred = [];
-        foreach (['KOSPI'=>'KS','KOSDAQ'=>'KQ'] as $market=>$suffix) {
-            $accepted = 0;
-            for ($page=1; $page<=12 && $accepted<self::LIMIT; ++$page) {
-                $url = 'https://finance.daum.net/api/trend/trade_volume?page='.$page.
-                    '&perPage=100&fieldName=accTradePrice&order=desc&market='.$market.'&pagination=true';
-                $rows = $this->get($url,['Referer: https://finance.daum.net/domestic/market_upper'])['data'] ?? [];
-                if (!$rows) break;
-                foreach ($rows as $row) {
-                    $name = trim($row['name'] ?? '');
-                    $won = $row['accTradePrice'] ?? 0;
-                    if (!is_numeric($won) || $won<=0 || KrAmountLeadersClient::excludedFromAmountRank($name)) continue;
-                    $code = KrAmountLeadersClient::shortCode($row['symbolCode']??'', $row['code']??'');
-                    if ($code===null) {
-                        $code = self::preferredCode($name,$row['symbolCode']??'',$row['code']??'');
-                        if ($code!==null) $preferred[$code.'.'.$suffix] = true;
-                    }
-                    if (!$code || !$name || isset($seen[$code])) {
-                        $id = preg_replace('/[^A-Z0-9]/','',substr($row['symbolCode']??'',0,12));
-                        throw new \RuntimeException("Invalid Daum listing $market page=$page symbol=$id");
-                    }
-                    $seen[$code] = true;
-                    $pool[] = ['symbol'=>$code.'.'.$suffix,'name'=>$name,'won'=>(int)$won];
-                    ++$accepted;
-                }
-            }
-            if ($accepted<self::LIMIT) throw new \RuntimeException('Incomplete Daum market');
-        }
-        $leaders = self::rank($pool);
-        // The independent Type1 scan skips the conflicting class codes. Compare
-        // all 100 positions on its universe without removing them from TOP500.
-        $comparable = array_diff_key($leaders,$preferred);
-        if (count($comparable)<100 || array_slice(array_keys($comparable),0,100)!==array_column($scan,'yahoo')) {
-            throw new \RuntimeException('TOP100 differs from closing scan');
-        }
-        $bars = [];
-        $symbols = array_unique(array_merge(array_keys($leaders),$extra));
-        foreach (array_chunk($symbols,40) as $batch) {
-            $codes = array_map(static fn($s)=>substr($s,0,6),$batch);
-            $url = 'https://polling.finance.naver.com/api/realtime/domestic/stock/'.implode(',',$codes);
-            $quotes = $this->get($url,['Referer: https://finance.naver.com/'])['datas'] ?? [];
-            if (!$quotes) throw new \RuntimeException('Empty Naver batch');
-            foreach ($quotes as $q) {
-                $sym = ($q['itemCode']??'').'.'.($q['stockExchangeType']['code']??'');
-                if (!in_array($sym,$batch,true) || isset($bars[$sym])) throw new \RuntimeException('Naver identity mismatch');
-                // Only the KRX closing print. Never substitute integrated or after-hours quotes.
-                if (!self::regularClose($day,$q)) continue;
-                $bar = self::bar([$q['openPriceRaw']??null,$q['highPriceRaw']??null,$q['lowPriceRaw']??null,
-                    $q['closePriceRaw']??null,$q['accumulatedTradingVolumeRaw']??null]);
-                if ($bar) $bars[$sym] = $bar;
-            }
-        }
-        if (count(array_intersect_key($bars,$leaders))<self::LIMIT*0.95) {
-            throw new \RuntimeException('Incomplete closing quotes');
-        }
-        return ['day'=>$day,'source'=>'Daum/Naver','leaders'=>$leaders,'bars'=>$bars];
     }
 }

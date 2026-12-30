@@ -42,6 +42,21 @@ $quiet=$raw;
 for ($i=380;$i<390;$i++) $quiet[$i][5]=0;
 $quiet[0][4]=99;
 $conflict=['close'=>101]+$daily;
+$quote=['openPrice'=>100.0,'highPrice'=>119.0,'lowPrice'=>80.0,'currentPrice'=>99.0,'accumulatedTradingVolume'=>20];
+$regular=[['localDateTime'=>'20261217090000']+$quote,
+    ['localDateTime'=>'20261217153000','currentPrice'=>100.0]+$quote];
+$paired=static fn($rows,$minutes)=>P::build($d,[$symbol=>$row],[$symbol=>['high'=>119]+$daily],[],false,
+    fn()=>['status'=>'ok','bars'=>[$symbol=>$minutes]],fn()=>$rows);
+$pair=$paired($regular,$quiet);
+checkPaper(isset($pair['rejected'][$symbol]['regularHash']) && !$pair['new'] && !$pair['issues'],'corroborated rejection only');
+foreach ([['localDateTime'=>'20261216090000'],['highPrice'=>118],['currentPrice'=>100],
+    ['currentPrice'=>99.2],['accumulatedTradingVolume'=>0]] as $bad) {
+    $altered=$regular;
+    $altered[0]=$bad+$altered[0];
+    if (isset($bad['highPrice'])) $altered[1]['highPrice']=118;
+    checkPaper(isset($paired($altered,$quiet)['issues'][$symbol]),'mismatched secondary evidence');
+}
+checkPaper(isset($paired($regular,$raw)['issues'][$symbol]),'no fill from conflicting feeds');
 $probe=static fn($minute,$bar,$held=[])=>P::build($d,[$symbol=>$row],[$symbol=>$bar],$held,false,
     fn()=>['status'=>'ok','bars'=>[$symbol=>$minute]]);
 $no=$probe($quiet,$conflict);

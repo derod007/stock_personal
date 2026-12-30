@@ -138,12 +138,21 @@ final class LeaderIndustryFeed
         $codes=array_map(static fn($s)=>substr($s,0,6),array_keys($rows));
         $date=str_replace('-','',$day);
         $groups=$failed=[];
+        $received=false;
         foreach (self::GROUPS as $id) {
             try {
                 $data=$this->get('https://www.wiseindex.com/Index/GetIndexComponets?ceil_yn=0&dt='.$date.'&sec_cd=G'.$id);
+                $received=true;
                 $group=self::group($data,$id,$day);
                 if (array_intersect($codes,$group['codes'])) $groups[$id]=$group;
-            } catch (\Throwable) { $failed[]=$id; }
+            } catch (\Throwable) {
+                $failed[]=$id;
+                // Stop a repeated connection outage before it consumes the whole job.
+                // A dated but invalid group remains a normal per-group failure.
+                if (!$received && count($failed)===3) {
+                    throw new \RuntimeException('Industry groups unavailable');
+                }
+            }
         }
         $file=dirname(__DIR__).'/data/raw/research/historical-amount-top100-202510/.krx-auth-key';
         $key=$this->transport?'fixture':trim(getenv('KRX_AUTH_KEY') ?: getenv('KRX_API_KEY') ?:

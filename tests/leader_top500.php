@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require __DIR__.'/../bin/bootstrap.php';
 foreach (['Store','Tracker','Charts'] as $part) require __DIR__.'/../bin/type1/'.$part.'.php';
-use ChartEntryLab\{LeaderMarket,LeaderResults,LeaderUniverse};
+use ChartEntryLab\{LeaderMarket,LeaderResults,LeaderUniverse,LeaderRecovery,LeaderPaperStore};
 use ChartEntryLab\Type1Scan\Store;
 
 $checks=0;
@@ -112,53 +112,20 @@ try {
         foreach ($rs as &$r) $r['BAS_DD']=$d;
         return ['OutBlock_1'=>$rs];
     });
-    $testFeed=static function($url) use ($markets,$day) {
-        if (str_contains($url,'daum.net')) {
-            parse_str(parse_url($url,PHP_URL_QUERY),$params);
-            $result=[];
-            foreach (array_slice($markets[$params['market']],($params['page']-1)*100,100) as $item)
-                $result[]=['name'=>$item['ISU_NM'],'symbolCode'=>'A'.$item['ISU_CD'],'accTradePrice'=>$item['ACC_TRDVAL']];
-            return ['data'=>$result];
-        }
-        $result=[];
-        foreach (explode(',',basename($url)) as $code) {
-            $result[]=['itemCode'=>$code,'stockExchangeType'=>['code'=>($code==='0035S0'||(int)$code>1000)?'KQ':'KS'],
-                'localTradedAt'=>$day.'T15:30:00+09:00','marketStatus'=>$code==='000001'?'OPEN':'CLOSE',
-                'openPriceRaw'=>'105','highPriceRaw'=>'110','lowPriceRaw'=>'100','closePriceRaw'=>'107','accumulatedTradingVolumeRaw'=>'200'];
-        }
-        return ['datas'=>$result];
-    };
     $scan=array_map(fn($sym)=>['yahoo'=>$sym],array_slice(array_keys($krx['leaders']),0,100));
-    $evening=new LeaderMarket($root.'/market',$testFeed);
-    $fallback=$evening->evening($day,['000501.KS'],$scan);
-    ok500(count($fallback['leaders'])===500 && isset($fallback['bars']['000501.KS']) && !isset($fallback['bars']['000001.KS']),'outside quote and provisional exclusion');
-    reject500(fn()=>$evening->evening($days[36],[],$scan),'stale Naver');
-    reject500(fn()=>$evening->evening($day,[],array_reverse($scan)),'rank mismatch');
-    $preferredFeed=static function(array $extra) use ($testFeed,$root) {
-        return new LeaderMarket($root.'/market',static function($url) use ($extra,$testFeed) {
-            $result=$testFeed($url);
-            if (str_contains($url,'daum.net') && str_contains($url,'market=KOSPI') && str_contains($url,'page=1&')) {
-                $result['data']=array_merge($extra,$result['data']);
-            }
-            foreach ($result['datas']??[] as $i=>$quote) {
-                if (in_array($quote['itemCode'],['005935','005387','005389'],true)) {
-                    $result['datas'][$i]['stockExchangeType']['code']='KS';
-                }
-            }
-            return $result;
-        });
-    };
-    $legacy=[
-        ['name'=>'삼성전자우','symbolCode'=>'A005935','code'=>'KR7005931001','accTradePrice'=>30000],
-        ['name'=>'현대차2우B','symbolCode'=>'A005387','code'=>'KR7005382007','accTradePrice'=>29000],
-        ['name'=>'현대차3우B','symbolCode'=>'A005389','code'=>'KR7005383005','accTradePrice'=>28000],
-    ];
-    $withPreferred=$preferredFeed($legacy);
-    $alpha=['name'=>'한화머시너리앤서비스홀딩스3우B','symbolCode'=>'A0220WL','code'=>'KR70220WK021','accTradePrice'=>31000];
-    ok500(isset($preferredFeed([$alpha])->evening($day,[],$scan)['leaders']['0220WL.KS']),'verified letter class');
-    foreach (['name'=>'다른우','code'=>'KR70220WK022','symbolCode'=>'A0220WKX'] as $key=>$value) {
-        reject500(fn()=>$preferredFeed([[$key=>$value]+$alpha])->evening($day,[],$scan),'unmatched class');
+    $classes=$markets;
+    foreach (['37550L','0220WL','005935','005387','005389'] as $i=>$code) {
+        $classes['KOSPI'][$i]['ISU_CD']=$code;
+        $classes['KOSPI'][$i]['ISU_NM']='우선주';
     }
+    $listed=LeaderMarket::fromExchange($day,$classes);
+    foreach (['37550L','0220WL','005935','005387','005389'] as $code) {
+        ok500(isset($listed['leaders'][$code.'.KS'],$listed['bars'][$code.'.KS']),'official share code '.$code);
+    }
+    $classes['KOSDAQ'][1]['ISU_CD']='37550L';
+    reject500(fn()=>LeaderMarket::fromExchange($day,$classes),'duplicate code across markets');
+    $classes['KOSDAQ'][1]['ISU_CD']='A37550L';
+    reject500(fn()=>LeaderMarket::fromExchange($day,$classes),'no guessed alias');
     foreach (['15:29:00','16:00:00','20:00:00'] as $time) {
         ok500(!LeaderMarket::regularClose($day,['marketStatus'=>'CLOSE','localTradedAt'=>$day.'T'.$time.'+09:00']),'wrong session');
     }
@@ -167,17 +134,6 @@ try {
     $audit=LeaderUniverse::compareBars(['a'=>$bar,'b'=>$bar],['a'=>['close'=>3]+$bar]);
     ok500($audit['compared']===1 && $audit['missingOfficial']===1 && $audit['differences']['close']===1
         && array_sum($audit['differences'])===1,'audit separates missing and changed bars');
-    $listed=$withPreferred->evening($day,[],$scan);
-    ok500(array_slice(array_keys($listed['leaders']),0,3)===['005935.KS','005387.KS','005389.KS']
-        && count($listed['leaders'])===500 && isset($listed['bars']['005935.KS']),'preferred quotes and ranks');
-    ok500(ChartEntryLab\KrAmountLeadersClient::shortCode('A005935','KR7005931001')===null,'account parser unchanged');
-    $changed=$scan;
-    $changed[99]['yahoo']='999999.KS';
-    reject500(fn()=>$withPreferred->evening($day,[],$changed),'all 100 comparable positions required');
-    foreach ([['name'=>'삼성전자'],['code'=>'KR7005381009'],['code'=>'KR7005932001'],['symbolCode'=>'A00593X']] as $bad) {
-        reject500(fn()=>$preferredFeed([$bad+$legacy[0]])->evening($day,[],$scan),'unrelated mismatch');
-    }
-    reject500(fn()=>$preferredFeed([$legacy[0],$legacy[0]])->evening($day,[],$scan),'duplicate preferred');
     $snap=['day'=>$day,'leaders'=>$scan];
     $bytes=json_encode($snap,JSON_THROW_ON_ERROR);
     $path=$folder.'/snapshot-'.$day.'.json';
@@ -203,16 +159,50 @@ try {
     $nextBytes=json_encode(['day'=>$next,'leaders'=>$scan],JSON_THROW_ON_ERROR);
     file_put_contents($folder.'/snapshot-'.$next.'.json',$nextBytes);
     $nextState=['last_day'=>$next,'days'=>$at(36),'captures'=>[$next=>['snapshot_sha256'=>hash('sha256',$nextBytes)]]];
+    $pending=new LeaderMarket($root.'/market',static function($url) use ($markets) {
+        ok500(str_starts_with($url,'https://data-dbg.krx.co.kr/'),'official endpoint only');
+        return ['OutBlock_1'=>str_contains($url,'stk_bydd')?$markets['KOSPI']:[]];
+    });
+    $missing=LeaderUniverse::save($folder,$nextState,$next,$pending);
+    ok500($missing['reason']==='awaiting_krx' && !file_exists($root.'/'.$next.'.json')
+        && !file_exists($root.'/market/'.$next.'.json'),'no partial market publication');
     $result=LeaderUniverse::save($folder,$nextState,$next,$krxFeed);
     $nextBoard=LeaderUniverse::read($root.'/'.$next.'.json');
     ok500($result['priorPriceAudit']['differences']['close']===1 && $nextBoard['sources'][$day]==='KRX'
         && file_get_contents($path2)===$published,'official history and immutable prior board');
+    putenv('PAPER_STATE_DIR='.$dir);
+    $tail=$nextState;
+    foreach ([$days[37],$days[38]] as $later) {
+        $bytes=json_encode(['day'=>$later,'leaders'=>$scan],JSON_THROW_ON_ERROR);
+        file_put_contents($folder.'/snapshot-'.$later.'.json',$bytes);
+        $tail['days'][]=$later;
+        $tail['last_day']=$later;
+        $tail['captures'][$later]=['snapshot_sha256'=>hash('sha256',$bytes)];
+    }
+    $never=fn()=>throw new RuntimeException('unexpected minute query');
+    $blocked=LeaderRecovery::run($tail,$pending,$never,true);
+    ok500($blocked['day']===$days[37] && $blocked['reason']==='awaiting_krx' &&
+        !is_file($root.'/'.$days[38].'.json'),'pause at first unavailable market');
+    $badState=$tail;
+    $badState['captures'][$days[37]]['snapshot_sha256']='bad';
+    reject500(fn()=>LeaderRecovery::run($badState,$krxFeed,$never,true),'reject changed historical input');
+    $progress=LeaderRecovery::run($tail,$krxFeed,$never,false);
+    ok500(array_keys($progress['recovered'])===[$days[37]] && !is_file($root.'/'.$days[38].'.json'),
+        'evening catch-up leaves current day to normal pipeline');
+    $last=LeaderRecovery::run($tail,$krxFeed,$never,true);
+    $paper=LeaderPaperStore::read(LeaderPaperStore::folder().'/'.$days[38].'.json');
+    ok500(array_keys($last['recovered'])===[$days[38]] && $paper['previous']===$days[37] &&
+        !$paper['gap'] && $paper['base']===hash_file('sha256',$root.'/'.$days[37].'.json'),'resume in order');
+    ok500(LeaderRecovery::run($tail,$offline,$never,true)['status']==='unchanged','idempotent recovery');
+    $failure=LeaderRecovery::sectors($tail,fn()=>throw new RuntimeException('provider down'));
+    ok500($failure[$days[38]]['status']==='failed' && LeaderRecovery::run($tail,$offline,$never,true)['status']==='unchanged',
+        'sector outage does not repeat simulation');
     $broken=json_decode(file_get_contents($path2),true);
     $broken['market']['leaders'][$symbol]['rank']=400;
     file_put_contents($path2,json_encode($broken));
     reject500(fn()=>LeaderUniverse::save($folder,$state,$day,$offline),'corrupt report refused');
 } finally {
-    foreach ([$root.'/market',$root,$folder] as $sub) {
+    foreach ([$root.'/market',$root,$folder,$dir.'/leader-m15-v1',$dir.'/leader-industry-v1'] as $sub) {
         foreach(glob($sub.'/*') as $file) unlink($file);
         if(is_dir($sub)) rmdir($sub);
     }

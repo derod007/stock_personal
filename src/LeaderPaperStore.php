@@ -85,7 +85,8 @@ final class LeaderPaperStore
                 $reply['bars']=$cache+($reply['bars']??[]);
                 return $reply;
             };
-            $r=LeaderPaper::build($day,$prior['rows']??[],$today['market']['bars'],$old['book']??[],(bool)$gap,$get);
+            $regular=($today['market']['source']??null)==='KRX'?[LeaderRegularMinutes::class,'fetch']:null;
+            $r=LeaderPaper::build($day,$prior['rows']??[],$today['market']['bars'],$old['book']??[],(bool)$gap,$get,$regular);
             // A bootstrap board rebuilt during the following session isn't a forward signal.
             $late=$prior && gmdate('Y-m-d H:i',$prior['recorded']+32400)>=$day.' 09:00';
             if ($late) {

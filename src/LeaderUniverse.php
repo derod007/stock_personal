@@ -96,9 +96,13 @@ final class LeaderUniverse
             $files = glob($dir.'/????-??-??.json') ?: [];
             $previous = $files ? self::read(end($files)) : null;
             if ($previous && $previous['day']>=$day) throw new \RuntimeException('Out of order TOP500');
-            $scan = Charts::snapshot($folder,$state,$day)['leaders'];
+            Charts::snapshot($folder,$state,$day);
+            // Rank and prices must come from the same dated KRX market.
+            $current = $feed->exchange($day);
+            if (!$current) return ['status'=>'skipped','reason'=>'awaiting_krx','day'=>$day];
             $audit = [];
-            $read = static function(string $d,array $extra) use ($feed,$dir,$day,$scan,&$audit) {
+            $read = static function(string $d) use ($feed,$dir,$day,$current,&$audit) {
+                if ($d===$day) return $current;
                 $path = $dir.'/'.$d.'.json';
                 $frozen = is_file($path) ? self::read($path)['market'] : null;
                 if ($frozen && $frozen['source']==='KRX') return $frozen;
@@ -112,12 +116,7 @@ final class LeaderUniverse
                     return $official;
                 }
                 if ($official) return $official;
-                if ($d!==$day || $day!==gmdate('Y-m-d',time()+32400)) {
-                    throw new \RuntimeException('No historical market '.$d);
-                }
-                $live = $feed->evening($d,$extra,$scan);
-                $live['coverage'] = array_fill_keys(array_merge(array_keys($live['leaders']),$extra),true);
-                return $live;
+                throw new \RuntimeException('No historical market '.$d);
             };
             $report = self::build($state['days'],$read,$previous);
             $report['krxPriceAudit'] = $audit;

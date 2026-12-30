@@ -74,6 +74,9 @@ set "KR_EC=0"
 if "!RUN_US!"=="1" (
   "%PYTHON%" bin\paper_compare_daily.py --config=config\paper-us.json --experiment=us-identity >> "%LOG%" 2>&1
   set "US_EC=!ERRORLEVEL!"
+  rem Independent KRX publication retry. Do not change either account exit code.
+  "%PHP%" bin\leader_watch.php --recover >> "%LOG%" 2>&1
+  "%PHP%" bin\leader_industry.php --recover >> "%LOG%" 2>&1
 )
 if "!RUN_KR!"=="1" (
   "%PYTHON%" bin\paper_daily.py --config=config\paper-kr-recovery-v2.json >> "%LOG%" 2>&1

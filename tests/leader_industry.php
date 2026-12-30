@@ -74,6 +74,16 @@ $transport=static function($url,$headers) use($base) {
     return ['datas'=>[['itemCode'=>'0035S0']+$quote,['itemCode'=>'000270','localTradedAt'=>'2026-12-17']+$quote]];
 };
 $batch=(new F($transport))->collect($base,$rows);
+$calls=0;
+try {
+    (new F(static function() use (&$calls) {
+        ++$calls;
+        throw new RuntimeException('offline');
+    }))->collect($base,$rows);
+    verifyIndustry(false,'outage must not publish an empty sector result');
+} catch (RuntimeException $e) {
+    verifyIndustry($calls===3 && $e->getMessage()==='Industry groups unavailable','limit provider outage');
+}
 verifyIndustry(count($batch['groups'])===1 && $batch['groups'][1010]['name']==='예시' && !$batch['failed'],'WICS date');
 verifyIndustry($batch['provider']==='Naver' && count($batch['prices'])===1 && $batch['indices']==['KQ'=>1],'dated fallback');
 verifyIndustry(count((new F($transport))->collect($day,$rows)['failed'])===28,'reject stale groups');
